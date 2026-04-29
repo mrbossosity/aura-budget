@@ -3,7 +3,7 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>AuraBudget v2.5.3 | Annual Audit</title>
+        <title>AuraBudget v2.5.4 | Annual Audit</title>
         <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
         <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
         <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
@@ -157,6 +157,21 @@
                     setOverrides(o);
                 };
 
+                const sortedRecurring = useMemo(() => {
+                    return [...recurring].sort((a, b) => {
+                        if (a.type !== b.type)
+                            return a.type === "income" ? -1 : 1;
+                        if (a.oneTime !== b.oneTime) return a.oneTime ? 1 : -1;
+                        return a.startMonth - b.startMonth;
+                    });
+                }, [recurring]);
+
+                const sortedGoals = useMemo(() => {
+                    return [...goals].sort(
+                        (a, b) => a.targetMonth - b.targetMonth,
+                    );
+                }, [goals]);
+
                 const addRecurring = async () => {
                     if (!regForm.name || !regForm.amount) return;
                     const finalEndMonth = regForm.oneTime
@@ -179,10 +194,8 @@
                 };
 
                 const updateRecurring = async (id, updates) => {
-                    // If switching to oneTime or changing startMonth on a one-time item, sync endMonth
                     const item = recurring.find((r) => r.id === id);
                     let finalUpdates = { ...updates };
-
                     const isOneTime =
                         updates.oneTime !== undefined
                             ? updates.oneTime
@@ -194,7 +207,6 @@
                                 : item.startMonth;
                         finalUpdates.endMonth = start;
                     }
-
                     await db.recurring.update(id, finalUpdates);
                     loadData();
                 };
@@ -350,8 +362,15 @@
                         { projInc: 0, projExp: 0, realInc: 0, realExp: 0 },
                     );
 
+                    // Add Maxed Out Goal Totals to Projected Expenses
+                    const totalGoalTargets = goals.reduce(
+                        (s, g) => s + (g.targetAmount || 0),
+                        0,
+                    );
+                    yearly.projExp += totalGoalTargets;
+
                     return { months, yearly };
-                }, [recurring, actuals, overrides]);
+                }, [recurring, actuals, overrides, goals]);
 
                 return (
                     <div className="min-h-screen p-4 md:p-8 max-w-6xl mx-auto">
@@ -359,7 +378,7 @@
                             <h1 className="text-2xl font-bold tracking-tighter">
                                 AuraBudget{" "}
                                 <span className="text-indigo-500 text-sm font-normal">
-                                    v2.5.3
+                                    v2.5.4
                                 </span>
                             </h1>
                             <nav className="flex glass p-1 rounded-xl gap-1">
@@ -385,7 +404,7 @@
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div className="glass p-6 rounded-3xl border-emerald-500/10">
                                         <h3 className="text-[10px] font-bold text-emerald-400 uppercase tracking-widest mb-4">
-                                            Annual Projected
+                                            Annual Projected (Incl. Goals)
                                         </h3>
                                         <div className="flex justify-between items-end">
                                             <div>
@@ -403,7 +422,7 @@
                                                     {stats.yearly.projExp.toLocaleString()}
                                                 </div>
                                                 <div className="text-[10px] text-slate-500">
-                                                    TOTAL EXPENSES
+                                                    TOTAL EXPENSES + GOALS
                                                 </div>
                                             </div>
                                         </div>
@@ -566,7 +585,7 @@
                                             Actual
                                         </div>
                                     </div>
-                                    {recurring
+                                    {sortedRecurring
                                         .filter(
                                             (r) =>
                                                 selectedMonth >=
@@ -756,7 +775,7 @@
                                     </div>
                                 </div>
                                 <div className="grid gap-4">
-                                    {goals.map((g) => {
+                                    {sortedGoals.map((g) => {
                                         const spent = actuals
                                             .filter(
                                                 (a) =>
@@ -882,7 +901,6 @@
                                         >
                                             Register Event
                                         </button>
-
                                         <div className="md:col-span-4 flex items-center gap-6">
                                             <label className="flex items-center gap-2 cursor-pointer group">
                                                 <input
@@ -902,7 +920,6 @@
                                                     One-time occurrence
                                                 </span>
                                             </label>
-
                                             <div className="flex-1 flex gap-4">
                                                 <div className="flex-1">
                                                     <span className="text-[10px] text-slate-500 uppercase">
@@ -993,7 +1010,7 @@
                                         </div>
                                     </div>
                                     <div className="divide-y divide-slate-800">
-                                        {recurring.map((item) => (
+                                        {sortedRecurring.map((item) => (
                                             <div
                                                 key={item.id}
                                                 className="grid grid-cols-12 items-center p-2 hover:bg-white/5 transition-colors"
@@ -1176,7 +1193,7 @@
                                                 <option value="">
                                                     Select Target Goal...
                                                 </option>
-                                                {goals.map((g) => (
+                                                {sortedGoals.map((g) => (
                                                     <option
                                                         key={g.id}
                                                         value={String(g.id)}
