@@ -2,7 +2,7 @@
 <html lang="en">
     <head>
         <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="viewport" content="width=device-width,initial-scale=1.0" />
         <title>AuraBudget v2.5.4 | Annual Audit</title>
         <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
         <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
@@ -21,11 +21,13 @@
                 margin: 0;
                 overflow-x: hidden;
             }
+
             .glass {
                 background: rgba(30, 41, 59, 0.7);
                 backdrop-filter: blur(12px);
                 border: 1px solid rgba(255, 255, 255, 0.1);
             }
+
             .input-dark {
                 background: rgba(15, 23, 42, 0.6);
                 border: 1px solid rgba(255, 255, 255, 0.1);
@@ -36,6 +38,7 @@
                 transition: all 0.2s;
                 font-size: 0.875rem;
             }
+
             .nav-btn {
                 padding: 0.5rem 1rem;
                 border-radius: 0.75rem;
@@ -43,17 +46,21 @@
                 font-weight: 500;
                 font-size: 0.875rem;
             }
+
             .nav-btn-active {
                 background: #4f46e5;
                 color: white;
             }
+
             .month-col {
                 min-width: 160px;
                 border-right: 1px solid rgba(255, 255, 255, 0.05);
             }
+
             ::-webkit-scrollbar {
                 height: 6px;
             }
+
             ::-webkit-scrollbar-thumb {
                 background: #334155;
                 border-radius: 10px;
@@ -98,14 +105,34 @@
                 useEffect(() => {
                     setVal(initialValue || "");
                 }, [initialValue]);
+                const handleBlur = () => {
+                    if (type === "number" || type === "text") {
+                        try {
+                            if (/[+\-*/]/.test(val)) {
+                                const sanitized = val
+                                    .toString()
+                                    .replace(/[^0-9.\-+\*/()]/g, "");
+                                const result = new Function(
+                                    `return ${sanitized}`,
+                                )();
+                                if (!isNaN(result)) {
+                                    onSave(result);
+                                    setVal(result);
+                                    return;
+                                }
+                            }
+                        } catch (e) {}
+                    }
+                    onSave(val);
+                };
                 return (
                     <input
-                        type={type}
+                        type={type === "number" ? "text" : type}
                         className={className}
                         value={val}
                         placeholder={placeholder}
                         onChange={(e) => setVal(e.target.value)}
-                        onBlur={() => onSave(val)}
+                        onBlur={handleBlur}
                     />
                 );
             };
@@ -120,7 +147,6 @@
                 const [actuals, setActuals] = useState([]);
                 const [overrides, setOverrides] = useState([]);
                 const [showModal, setShowModal] = useState(null);
-
                 const [regForm, setRegForm] = useState({
                     name: "",
                     amount: "",
@@ -159,10 +185,24 @@
 
                 const sortedRecurring = useMemo(() => {
                     return [...recurring].sort((a, b) => {
+                        // 1. Incomes vs Expenses
                         if (a.type !== b.type)
                             return a.type === "income" ? -1 : 1;
+
+                        // 2. Starting Month (Jan -> Dec)
+                        const startA = a.startMonth ?? 0;
+                        const startB = b.startMonth ?? 0;
+                        if (startA !== startB) return startA - startB;
+
+                        // 3. Shortest to Longest duration (Start month being same, earlier end month means shorter)
+                        const endA = a.endMonth ?? 11;
+                        const endB = b.endMonth ?? 11;
+                        if (endA !== endB) return endA - endB;
+
+                        // 4. One-time secondary check (if same start/end, one-time usually shorter or logically follows)
                         if (a.oneTime !== b.oneTime) return a.oneTime ? 1 : -1;
-                        return a.startMonth - b.startMonth;
+
+                        return a.name.localeCompare(b.name);
                     });
                 }, [recurring]);
 
@@ -317,7 +357,6 @@
                         const mOverrides = overrides.filter(
                             (o) => o.month === mIdx,
                         );
-
                         let realInc = 0;
                         let realExp = 0;
                         items.forEach((r) => {
@@ -351,7 +390,6 @@
                             realNet: realInc - realExp,
                         };
                     });
-
                     const yearly = months.reduce(
                         (acc, curr) => ({
                             projInc: acc.projInc + curr.projInc,
@@ -361,14 +399,11 @@
                         }),
                         { projInc: 0, projExp: 0, realInc: 0, realExp: 0 },
                     );
-
-                    // Add Maxed Out Goal Totals to Projected Expenses
                     const totalGoalTargets = goals.reduce(
                         (s, g) => s + (g.targetAmount || 0),
                         0,
                     );
                     yearly.projExp += totalGoalTargets;
-
                     return { months, yearly };
                 }, [recurring, actuals, overrides, goals]);
 
@@ -438,7 +473,7 @@
                                                     {stats.yearly.realInc.toLocaleString()}
                                                 </div>
                                                 <div className="text-[10px] text-slate-500">
-                                                    CASH FLOW IN
+                                                    CASHFLOW IN
                                                 </div>
                                             </div>
                                             <div className="text-right">
@@ -447,12 +482,13 @@
                                                     {stats.yearly.realExp.toLocaleString()}
                                                 </div>
                                                 <div className="text-[10px] text-slate-500">
-                                                    CASH FLOW OUT
+                                                    CASHFLOW OUT
                                                 </div>
                                             </div>
                                         </div>
                                     </div>
                                 </div>
+
                                 <div className="glass rounded-2xl overflow-hidden border border-slate-800 shadow-2xl">
                                     <div className="p-4 bg-slate-800/30 border-b border-slate-800">
                                         <h2 className="text-sm font-bold uppercase tracking-widest text-slate-400">
@@ -509,17 +545,32 @@
                                                             </span>
                                                         </div>
                                                     </div>
-                                                    <div className="mt-4 pt-2 border-t border-slate-800">
-                                                        <div className="text-[9px] text-slate-500 uppercase mb-0.5">
-                                                            Real Net
+                                                    <div className="mt-4 pt-2 border-t border-slate-800 flex flex-col gap-2">
+                                                        <div className="text-left">
+                                                            <div className="text-[8px] text-slate-500 uppercase">
+                                                                Proj. Net
+                                                            </div>
+                                                            <div
+                                                                className={`text-[11px] font-bold font-mono ${stats.months[i].projNet >= 0 ? "text-emerald-400/70" : "text-rose-500/70"}`}
+                                                            >
+                                                                $
+                                                                {stats.months[
+                                                                    i
+                                                                ].projNet.toLocaleString()}
+                                                            </div>
                                                         </div>
-                                                        <div
-                                                            className={`text-lg font-bold font-mono ${stats.months[i].realNet >= 0 ? "text-emerald-400" : "text-rose-500"}`}
-                                                        >
-                                                            $
-                                                            {stats.months[
-                                                                i
-                                                            ].realNet.toLocaleString()}
+                                                        <div className="text-left">
+                                                            <div className="text-[9px] text-slate-500 uppercase">
+                                                                Real Net
+                                                            </div>
+                                                            <div
+                                                                className={`text-lg font-bold font-mono ${stats.months[i].realNet >= 0 ? "text-emerald-400" : "text-rose-500"}`}
+                                                            >
+                                                                $
+                                                                {stats.months[
+                                                                    i
+                                                                ].realNet.toLocaleString()}
+                                                            </div>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -698,13 +749,13 @@
                                                     —
                                                 </div>
                                                 <div className="col-span-3 px-2">
-                                                    <input
+                                                    <SmartInput
                                                         className="input-dark w-full text-center text-rose-500 font-bold"
-                                                        defaultValue={a.amount}
-                                                        onBlur={(e) =>
+                                                        initialValue={a.amount}
+                                                        onSave={(v) =>
                                                             updateActual(
                                                                 a.name,
-                                                                e.target.value,
+                                                                v,
                                                                 a.goalId,
                                                                 a.categoryType,
                                                             )
@@ -1111,7 +1162,7 @@
                                                         )}
                                                     </select>
                                                     {!item.oneTime && (
-                                                        <>
+                                                        <React.Fragment>
                                                             <span className="text-slate-600">
                                                                 →
                                                             </span>
@@ -1150,7 +1201,7 @@
                                                                     ),
                                                                 )}
                                                             </select>
-                                                        </>
+                                                        </React.Fragment>
                                                     )}
                                                 </div>
                                                 <div className="col-span-1 text-right px-4">
@@ -1214,15 +1265,16 @@
                                                 })
                                             }
                                         />
-                                        <input
+                                        <SmartInput
                                             className="input-dark w-full"
-                                            type="number"
                                             placeholder="0.00"
-                                            value={unaccountedForm.amount}
-                                            onChange={(e) =>
+                                            initialValue={
+                                                unaccountedForm.amount
+                                            }
+                                            onSave={(v) =>
                                                 setUnaccountedForm({
                                                     ...unaccountedForm,
-                                                    amount: e.target.value,
+                                                    amount: v,
                                                 })
                                             }
                                         />
