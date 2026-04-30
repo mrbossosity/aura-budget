@@ -3,7 +3,7 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1.0" />
-        <title>AuraBudget v3.0.3 | Intelligent Audit</title>
+        <title>AuraBudget v3.1 | Intelligent Audit</title>
         <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
         <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
         <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
@@ -50,7 +50,7 @@
                 color: white;
             }
             .month-col {
-                min-width: 160px;
+                min-width: 180px;
                 border-right: 1px solid rgba(255, 255, 255, 0.05);
             }
             ::-webkit-scrollbar {
@@ -101,7 +101,6 @@
                 actuals: "++id,month,name,amount,goalId,categoryType,type",
                 overrides: "++id,month,name,amount",
             });
-
             const SmartInput = ({
                 initialValue,
                 placeholder,
@@ -150,7 +149,6 @@
                     />
                 );
             };
-
             const App = () => {
                 const [view, setView] = useState("dashboard");
                 const [selectedMonth, setSelectedMonth] = useState(
@@ -187,7 +185,6 @@
                 const [rawParsedText, setRawParsedText] = useState("");
                 const [showRawText, setShowRawText] = useState(false);
                 const scrollRef = useRef(null);
-
                 useEffect(() => {
                     loadData();
                 }, [selectedMonth]);
@@ -203,7 +200,6 @@
                     setActuals(a);
                     setOverrides(o);
                 };
-
                 const handleExport = async () => {
                     try {
                         await db.open();
@@ -220,7 +216,6 @@
                         console.error("Export failed:", err);
                     }
                 };
-
                 const handleImport = () => {
                     const input = document.createElement("input");
                     input.type = "file";
@@ -242,12 +237,11 @@
                                 window.location.reload();
                         } catch (err) {
                             console.error("Import failed:", err);
-                            alert("Import failed: " + err.message);
+                            alert("Import failed:" + err.message);
                         }
                     };
                     input.click();
                 };
-
                 const sortedRecurring = useMemo(() => {
                     return [...recurring].sort((a, b) => {
                         if (a.type !== b.type)
@@ -262,13 +256,11 @@
                         return a.name.localeCompare(b.name);
                     });
                 }, [recurring]);
-
                 const sortedGoals = useMemo(() => {
                     return [...goals].sort(
                         (a, b) => a.targetMonth - b.targetMonth,
                     );
                 }, [goals]);
-
                 const addRecurring = async () => {
                     if (!regForm.name || !regForm.amount) return;
                     const finalEndMonth = regForm.oneTime
@@ -289,7 +281,6 @@
                     });
                     loadData();
                 };
-
                 const updateRecurring = async (id, updates) => {
                     const item = recurring.find((r) => r.id === id);
                     let finalUpdates = { ...updates };
@@ -307,14 +298,12 @@
                     await db.recurring.update(id, finalUpdates);
                     loadData();
                 };
-
                 const deleteRecurring = async (id) => {
                     if (confirm("Permanently delete this registry item?")) {
                         await db.recurring.delete(id);
                         loadData();
                     }
                 };
-
                 const addGoal = async () => {
                     if (!goalForm.name || !goalForm.targetAmount) return;
                     await db.goals.add({
@@ -324,7 +313,6 @@
                     setGoalForm({ name: "", targetAmount: "", targetMonth: 0 });
                     loadData();
                 };
-
                 const addExpenseTransaction = async (catType) => {
                     await db.actuals.add({
                         month: selectedMonth,
@@ -347,19 +335,16 @@
                     setShowModal(null);
                     loadData();
                 };
-
                 const deleteActual = async (id) => {
                     await db.actuals.delete(id);
                     loadData();
                 };
-
                 const deleteGoal = async (id) => {
                     if (confirm("Delete goal?")) {
                         await db.goals.delete(id);
                         loadData();
                     }
                 };
-
                 const updateActual = async (
                     name,
                     amount,
@@ -387,7 +372,6 @@
                     }
                     loadData();
                 };
-
                 const addToActual = async (
                     name,
                     amount,
@@ -420,7 +404,6 @@
                     }
                     loadData();
                 };
-
                 const updateOverride = async (name, amount) => {
                     const existing = overrides.find(
                         (o) => o.name === name && o.month === selectedMonth,
@@ -439,7 +422,6 @@
                     }
                     loadData();
                 };
-
                 const parsePDFStatement = async (file) => {
                     const reader = new FileReader();
                     reader.onload = async () => {
@@ -448,15 +430,12 @@
                             await pdfjsLib.getDocument(typedarray).promise;
                         let fullTextDump = "";
                         let allFound = [];
-
                         const datePatterns = [
                             /\b\d{1,2}[\/\-]\d{1,2}(?:[\/\-]\d{2,4})?\b/,
-                            /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{1,2},? \d{2,4}\b/i,
+                            /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\d{1,2},?\d{2,4}\b/i,
                         ];
-
                         const amountPattern =
                             /-?\$?\d{1,3}(?:,\d{3})*(?:\.\d{2})/g;
-
                         for (let pNum = 1; pNum <= pdf.numPages; pNum++) {
                             const page = await pdf.getPage(pNum);
                             const content = await page.getTextContent();
@@ -475,9 +454,8 @@
                                 );
                                 const lineText = lineItems
                                     .map((i) => i.str)
-                                    .join(" ");
+                                    .join("");
                                 fullTextDump += lineText + "\n";
-
                                 let foundDate = null;
                                 for (let pattern of datePatterns) {
                                     const match = lineText.match(pattern);
@@ -486,7 +464,6 @@
                                         break;
                                     }
                                 }
-
                                 const amountMatches =
                                     lineText.match(amountPattern);
                                 if (foundDate && amountMatches) {
@@ -495,18 +472,16 @@
                                             parseFloat(m.replace(/[\$,]/g, "")),
                                     );
                                     const amountVal = cleanAmounts[0];
-
                                     let label = lineText.replace(foundDate, "");
                                     amountMatches.forEach((m) => {
                                         label = label.replace(m, "");
                                     });
-                                    label = label.replace(/\s+/g, " ").trim();
+                                    label = label.replace(/\s+/g, "").trim();
                                     label = label
                                         .replace(/^[\*\.\-\s]+/, "")
                                         .replace(/[\*\.\-\s]+$/, "")
                                         .replace(/\d{4,}$/, "")
                                         .trim();
-
                                     if (
                                         label.length > 2 &&
                                         Math.abs(amountVal) > 0
@@ -528,14 +503,12 @@
                     };
                     reader.readAsArrayBuffer(file);
                 };
-
                 const handleDragOver = (e) => {
                     if (view === "reconcile") {
                         e.preventDefault();
                         setIsDragging(true);
                     }
                 };
-
                 const handleDrop = (e) => {
                     if (view === "reconcile") {
                         e.preventDefault();
@@ -547,11 +520,9 @@
                         pdfs.forEach(parsePDFStatement);
                     }
                 };
-
                 const assignTransaction = async (txId, target) => {
                     const tx = parsedTransactions.find((t) => t.id === txId);
                     if (!tx) return;
-
                     let assignedType = "expense";
                     if (target === "unaccounted_expense") {
                         await addToActual(
@@ -595,7 +566,6 @@
                             assignedType,
                         );
                     }
-
                     setParsedTransactions((prev) =>
                         prev.map((t) =>
                             t.id === txId
@@ -609,7 +579,6 @@
                     );
                     await loadData();
                 };
-
                 const updateParsedRow = (id, updates) => {
                     setParsedTransactions((prev) =>
                         prev.map((t) =>
@@ -619,7 +588,6 @@
                         ),
                     );
                 };
-
                 const removeParsedRow = (id) => {
                     if (
                         confirm("Remove this transaction from the parsed list?")
@@ -629,7 +597,6 @@
                         );
                     }
                 };
-
                 const handleCloseParser = () => {
                     if (
                         confirm(
@@ -642,7 +609,6 @@
                         setShowRawText(false);
                     }
                 };
-
                 const stats = useMemo(() => {
                     const months = monthNames.map((_, mIdx) => {
                         const items = recurring.filter(
@@ -653,20 +619,26 @@
                         const projInc = items
                             .filter((i) => i.type === "income")
                             .reduce((s, c) => s + c.amount, 0);
-                        const projExp = items
+                        let projExp = items
                             .filter((i) => i.type === "expense")
                             .reduce((s, c) => s + c.amount, 0);
+                        goals.forEach((g) => {
+                            const duration = (g.targetMonth || 0) + 1;
+                            if (mIdx < duration) {
+                                projExp += (g.targetAmount || 0) / duration;
+                            }
+                        });
                         const mActuals = actuals.filter(
                             (a) => a.month === mIdx,
                         );
                         const mOverrides = overrides.filter(
-                            (o) => o.month === mIdx,
+                            (o) => o.name === r.name && o.month === mIdx,
                         );
                         let realInc = 0;
                         let realExp = 0;
                         items.forEach((r) => {
-                            const ovr = mOverrides.find(
-                                (o) => o.name === r.name,
+                            const ovr = overrides.find(
+                                (o) => o.name === r.name && o.month === mIdx,
                             );
                             const act = mActuals.find(
                                 (a) =>
@@ -717,14 +689,8 @@
                         }),
                         { projInc: 0, projExp: 0, realInc: 0, realExp: 0 },
                     );
-                    const totalGoalTargets = goals.reduce(
-                        (s, g) => s + (g.targetAmount || 0),
-                        0,
-                    );
-                    yearly.projExp += totalGoalTargets;
                     return { months, yearly };
                 }, [recurring, actuals, overrides, goals]);
-
                 return (
                     <div
                         className="min-h-screen p-4 md:p-8 max-w-6xl mx-auto"
@@ -746,9 +712,10 @@
                         )}
                         <header className="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
                             <h1 className="text-2xl font-bold tracking-tighter">
-                                AuraBudget{" "}
+                                AuraBudget{""}
                                 <span className="text-indigo-500 text-sm font-normal">
-                                    v3.0.3
+                                    {" "}
+                                    v3.1
                                 </span>
                             </h1>
                             <nav className="flex glass p-1 rounded-xl gap-1">
@@ -768,7 +735,6 @@
                                 ))}
                             </nav>
                         </header>
-
                         {view === "dashboard" && (
                             <div className="animate-in fade-in space-y-6">
                                 <div className="flex justify-end gap-3">
@@ -790,7 +756,7 @@
                                         <h3 className="text-[10px] font-bold text-emerald-400 uppercase tracking-widest mb-4">
                                             Annual Projected (Incl. Goals)
                                         </h3>
-                                        <div className="flex justify-between items-end">
+                                        <div className="flex justify-between items-end mb-4">
                                             <div>
                                                 <div className="text-2xl font-bold">
                                                     $
@@ -806,8 +772,22 @@
                                                     {stats.yearly.projExp.toLocaleString()}
                                                 </div>
                                                 <div className="text-[10px] text-slate-500">
-                                                    TOTAL EXPENSES + GOALS
+                                                    TOTAL EXPENSES+GOALS
                                                 </div>
+                                            </div>
+                                        </div>
+                                        <div className="pt-3 border-t border-slate-800 flex justify-between items-center">
+                                            <div className="text-[10px] text-slate-500 uppercase">
+                                                Projected Net
+                                            </div>
+                                            <div
+                                                className={`text-lg font-bold font-mono ${stats.yearly.projInc - stats.yearly.projExp >= 0 ? "text-emerald-400" : "text-rose-400"}`}
+                                            >
+                                                $
+                                                {(
+                                                    stats.yearly.projInc -
+                                                    stats.yearly.projExp
+                                                ).toLocaleString()}
                                             </div>
                                         </div>
                                     </div>
@@ -815,14 +795,14 @@
                                         <h3 className="text-[10px] font-bold text-indigo-400 uppercase tracking-widest mb-4">
                                             Annual Realized
                                         </h3>
-                                        <div className="flex justify-between items-end">
+                                        <div className="flex justify-between items-end mb-4">
                                             <div>
                                                 <div className="text-2xl font-bold text-emerald-500">
                                                     $
                                                     {stats.yearly.realInc.toLocaleString()}
                                                 </div>
                                                 <div className="text-[10px] text-slate-500">
-                                                    CASHFLOW IN
+                                                    CASH FLOW IN
                                                 </div>
                                             </div>
                                             <div className="text-right">
@@ -831,17 +811,30 @@
                                                     {stats.yearly.realExp.toLocaleString()}
                                                 </div>
                                                 <div className="text-[10px] text-slate-500">
-                                                    CASHFLOW OUT
+                                                    CASH FLOW OUT
                                                 </div>
+                                            </div>
+                                        </div>
+                                        <div className="pt-3 border-t border-slate-800 flex justify-between items-center">
+                                            <div className="text-[10px] text-slate-500 uppercase">
+                                                Realized Net
+                                            </div>
+                                            <div
+                                                className={`text-lg font-bold font-mono ${stats.yearly.realInc - stats.yearly.realExp >= 0 ? "text-emerald-500" : "text-rose-500"}`}
+                                            >
+                                                $
+                                                {(
+                                                    stats.yearly.realInc -
+                                                    stats.yearly.realExp
+                                                ).toLocaleString()}
                                             </div>
                                         </div>
                                     </div>
                                 </div>
-
                                 <div className="glass rounded-2xl overflow-hidden border border-slate-800 shadow-2xl">
                                     <div className="p-4 bg-slate-800/30 border-b border-slate-800">
                                         <h2 className="text-sm font-bold uppercase tracking-widest text-slate-400">
-                                            12-Month Streamlined Forecast
+                                            12-Month Comparison & Forecast
                                         </h2>
                                     </div>
                                     <div className="overflow-x-auto">
@@ -854,72 +847,165 @@
                                                     <div className="text-xs font-bold text-slate-500 mb-4">
                                                         {m}
                                                     </div>
-                                                    <div className="space-y-1 mb-4 border-b border-slate-800/50 pb-4 text-[10px] font-mono">
-                                                        <div className="flex justify-between text-emerald-400/60">
-                                                            <span>P.IN</span>
-                                                            <span>
+                                                    <div className="mb-4 pb-4 border-b border-slate-800/50">
+                                                        <div className="flex justify-between text-[10px] font-mono mb-1">
+                                                            <span className="text-slate-500">
+                                                                PROJ. IN
+                                                            </span>
+                                                            <span className="text-emerald-400/60">
                                                                 +$
                                                                 {stats.months[
                                                                     i
                                                                 ].projInc.toLocaleString()}
                                                             </span>
                                                         </div>
-                                                        <div className="flex justify-between text-rose-400/60">
-                                                            <span>P.OUT</span>
-                                                            <span>
-                                                                -$
-                                                                {stats.months[
-                                                                    i
-                                                                ].projExp.toLocaleString()}
+                                                        <div className="flex justify-between text-[10px] font-mono mb-1">
+                                                            <span className="text-slate-500">
+                                                                REAL. IN
                                                             </span>
-                                                        </div>
-                                                    </div>
-                                                    <div className="space-y-1 mb-4 text-[10px] font-mono">
-                                                        <div className="flex justify-between text-emerald-400 font-bold">
-                                                            <span>R.IN</span>
-                                                            <span>
+                                                            <span className="text-emerald-400 font-bold">
                                                                 +$
                                                                 {stats.months[
                                                                     i
                                                                 ].realInc.toLocaleString()}
                                                             </span>
                                                         </div>
-                                                        <div className="flex justify-between text-rose-400 font-bold">
-                                                            <span>R.OUT</span>
+                                                        <div
+                                                            className={`flex justify-between text-[9px] font-mono pt-1 border-t border-slate-800/30 ${stats.months[i].realInc - stats.months[i].projInc >= 0 ? "text-emerald-400" : "text-rose-400"}`}
+                                                        >
+                                                            <span>DIFF</span>
                                                             <span>
+                                                                {stats.months[i]
+                                                                    .realInc -
+                                                                    stats
+                                                                        .months[
+                                                                        i
+                                                                    ].projInc >=
+                                                                0
+                                                                    ? "+"
+                                                                    : ""}
+                                                                $
+                                                                {(
+                                                                    stats
+                                                                        .months[
+                                                                        i
+                                                                    ].realInc -
+                                                                    stats
+                                                                        .months[
+                                                                        i
+                                                                    ].projInc
+                                                                ).toLocaleString()}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                    <div className="mb-4 pb-4 border-b border-slate-800/50">
+                                                        <div className="flex justify-between text-[10px] font-mono mb-1">
+                                                            <span className="text-slate-500">
+                                                                PROJ. OUT
+                                                            </span>
+                                                            <span className="text-rose-400/60">
+                                                                -$
+                                                                {stats.months[
+                                                                    i
+                                                                ].projExp.toLocaleString()}
+                                                            </span>
+                                                        </div>
+                                                        <div className="flex justify-between text-[10px] font-mono mb-1">
+                                                            <span className="text-slate-500">
+                                                                REAL. OUT
+                                                            </span>
+                                                            <span className="text-rose-400 font-bold">
                                                                 -$
                                                                 {stats.months[
                                                                     i
                                                                 ].realExp.toLocaleString()}
                                                             </span>
                                                         </div>
-                                                    </div>
-                                                    <div className="mt-4 pt-2 border-t border-slate-800 flex flex-col gap-2">
-                                                        <div className="text-left">
-                                                            <div className="text-[8px] text-slate-500 uppercase">
-                                                                Proj. Net
-                                                            </div>
-                                                            <div
-                                                                className={`text-[11px] font-bold font-mono ${stats.months[i].projNet >= 0 ? "text-emerald-400/70" : "text-rose-500/70"}`}
-                                                            >
+                                                        <div
+                                                            className={`flex justify-between text-[9px] font-mono pt-1 border-t border-slate-800/30 ${stats.months[i].projExp - stats.months[i].realExp >= 0 ? "text-emerald-400" : "text-rose-400"}`}
+                                                        >
+                                                            <span>DIFF</span>
+                                                            <span>
+                                                                {stats.months[i]
+                                                                    .projExp -
+                                                                    stats
+                                                                        .months[
+                                                                        i
+                                                                    ].realExp >=
+                                                                0
+                                                                    ? "+"
+                                                                    : ""}
                                                                 $
-                                                                {stats.months[
-                                                                    i
-                                                                ].projNet.toLocaleString()}
+                                                                {(
+                                                                    stats
+                                                                        .months[
+                                                                        i
+                                                                    ].projExp -
+                                                                    stats
+                                                                        .months[
+                                                                        i
+                                                                    ].realExp
+                                                                ).toLocaleString()}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                    <div className="mt-4 flex flex-col gap-3">
+                                                        <div className="flex justify-between items-end">
+                                                            <div className="text-left">
+                                                                <div className="text-[8px] text-slate-500 uppercase">
+                                                                    Proj. Net
+                                                                </div>
+                                                                <div
+                                                                    className={`text-[11px] font-bold font-mono ${stats.months[i].projNet >= 0 ? "text-emerald-400/70" : "text-rose-500/70"}`}
+                                                                >
+                                                                    $
+                                                                    {stats.months[
+                                                                        i
+                                                                    ].projNet.toLocaleString()}
+                                                                </div>
+                                                            </div>
+                                                            <div className="text-right">
+                                                                <div className="text-[8px] text-slate-500 uppercase">
+                                                                    Real. Net
+                                                                </div>
+                                                                <div
+                                                                    className={`text-lg font-bold font-mono ${stats.months[i].realNet >= 0 ? "text-emerald-400" : "text-rose-500"}`}
+                                                                >
+                                                                    $
+                                                                    {stats.months[
+                                                                        i
+                                                                    ].realNet.toLocaleString()}
+                                                                </div>
                                                             </div>
                                                         </div>
-                                                        <div className="text-left">
-                                                            <div className="text-[9px] text-slate-500 uppercase">
-                                                                Real Net
-                                                            </div>
-                                                            <div
-                                                                className={`text-lg font-bold font-mono ${stats.months[i].realNet >= 0 ? "text-emerald-400" : "text-rose-500"}`}
-                                                            >
+                                                        <div
+                                                            className={`flex justify-between text-[9px] font-mono pt-1 border-t border-slate-800/30 ${stats.months[i].realNet - stats.months[i].projNet >= 0 ? "text-emerald-400" : "text-rose-400"}`}
+                                                        >
+                                                            <span>
+                                                                NET DIFF
+                                                            </span>
+                                                            <span>
+                                                                {stats.months[i]
+                                                                    .realNet -
+                                                                    stats
+                                                                        .months[
+                                                                        i
+                                                                    ].projNet >=
+                                                                0
+                                                                    ? "+"
+                                                                    : ""}
                                                                 $
-                                                                {stats.months[
-                                                                    i
-                                                                ].realNet.toLocaleString()}
-                                                            </div>
+                                                                {(
+                                                                    stats
+                                                                        .months[
+                                                                        i
+                                                                    ].realNet -
+                                                                    stats
+                                                                        .months[
+                                                                        i
+                                                                    ].projNet
+                                                                ).toLocaleString()}
+                                                            </span>
                                                         </div>
                                                     </div>
                                                 </div>
@@ -929,7 +1015,6 @@
                                 </div>
                             </div>
                         )}
-
                         {view === "reconcile" && (
                             <div className="animate-in fade-in space-y-6">
                                 <div className="flex flex-wrap items-center justify-between gap-4">
@@ -961,7 +1046,7 @@
                                             }
                                             className="bg-indigo-900/40 text-indigo-200 text-xs px-4 py-2 rounded-xl border border-indigo-500/30 transition hover:bg-indigo-900/60"
                                         >
-                                            + Unaccounted Flow
+                                            +Unaccounted Flow
                                         </button>
                                         <button
                                             onClick={() =>
@@ -969,7 +1054,7 @@
                                             }
                                             className="bg-cyan-900/40 text-cyan-200 text-xs px-4 py-2 rounded-xl border border-cyan-500/30 transition hover:bg-cyan-900/60"
                                         >
-                                            + Goal Expense
+                                            +Goal Expense
                                         </button>
                                     </div>
                                 </div>
@@ -1026,7 +1111,8 @@
                                                             className={`w-1.5 h-1.5 rounded-full ${isIncome ? "bg-emerald-500" : "bg-rose-500"}`}
                                                         ></span>
                                                         <span className="text-sm">
-                                                            {item.name}{" "}
+                                                            {item.name}
+                                                            {""}
                                                             {item.oneTime && (
                                                                 <span className="text-[9px] bg-slate-800 text-slate-400 px-1 rounded ml-1">
                                                                     1T
@@ -1129,7 +1215,6 @@
                                 </div>
                             </div>
                         )}
-
                         {view === "goals" && (
                             <div className="max-w-2xl mx-auto space-y-6 animate-in slide-in-from-bottom-4">
                                 <div className="glass p-6 rounded-3xl border-cyan-500/20">
@@ -1211,14 +1296,14 @@
                                                             {g.name}
                                                         </div>
                                                         <div className="text-[10px] text-slate-500 uppercase">
-                                                            Target:{" "}
+                                                            Target: {""}
                                                             {
                                                                 monthNames[
                                                                     g
                                                                         .targetMonth
                                                                 ]
-                                                            }{" "}
-                                                            2026
+                                                            }
+                                                            {""} 2026
                                                         </div>
                                                     </div>
                                                     <button
@@ -1261,7 +1346,6 @@
                                 </div>
                             </div>
                         )}
-
                         {view === "registry" && (
                             <div className="max-w-4xl mx-auto space-y-6">
                                 <div className="glass p-6 rounded-3xl border-indigo-500/20">
@@ -1584,7 +1668,6 @@
                                 </div>
                             </div>
                         )}
-
                         {showModal === "pdfParser" && (
                             <div className="fixed inset-0 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 z-[110]">
                                 <div className="glass w-full max-w-4xl max-h-[85vh] overflow-hidden flex flex-col rounded-3xl border-indigo-500/30">
@@ -1604,7 +1687,7 @@
                                                 onClick={() =>
                                                     setShowRawText(!showRawText)
                                                 }
-                                                className={`p-2 rounded-full px-4 text-xs font-bold transition ${showRawText ? "bg-indigo-600 text-white" : "bg-slate-800 text-slate-400 hover:bg-slate-700"}`}
+                                                className={`p-2 rounded-full px-4 text-xs font-bold transition ${showRawText ? "bg-indigo-600text-white" : "bg-slate-800 text-slate-400 hover:bg-slate-700"}`}
                                             >
                                                 {showRawText
                                                     ? "Hide Layout String"
@@ -1743,7 +1826,7 @@
                                                                         Assign
                                                                         To...
                                                                     </option>
-                                                                    <optgroup label="Registry - Income">
+                                                                    <optgroup label="Registry-Income">
                                                                         {recurring
                                                                             .filter(
                                                                                 (
@@ -1777,7 +1860,7 @@
                                                                                 ),
                                                                             )}
                                                                     </optgroup>
-                                                                    <optgroup label="Registry - Expenses">
+                                                                    <optgroup label="Registry-Expenses">
                                                                         {recurring
                                                                             .filter(
                                                                                 (
@@ -1824,6 +1907,9 @@
                                                                                 >
                                                                                     Goal:{" "}
                                                                                     {
+                                                                                        ""
+                                                                                    }
+                                                                                    {
                                                                                         g.name
                                                                                     }
                                                                                 </option>
@@ -1853,7 +1939,6 @@
                                 </div>
                             </div>
                         )}
-
                         {showModal && showModal !== "pdfParser" && (
                             <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
                                 <div className="glass w-full max-w-md p-8 rounded-3xl border-slate-700">
@@ -1964,7 +2049,6 @@
                     </div>
                 );
             };
-
             const root = ReactDOM.createRoot(document.getElementById("root"));
             root.render(<App />);
         </script>
