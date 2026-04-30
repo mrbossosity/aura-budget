@@ -396,7 +396,12 @@
                     itemType = "expense",
                 ) => {
                     const existing = actuals.find(
-                        (a) => a.name === name && a.month === selectedMonth,
+                        (a) =>
+                            a.name === name &&
+                            a.month === selectedMonth &&
+                            a.categoryType === catType &&
+                            (goalId === null ||
+                                String(a.goalId) === String(goalId)),
                     );
                     const val = parseFloat(amount);
                     if (existing) {
@@ -546,6 +551,8 @@
                 const assignTransaction = async (txId, target) => {
                     const tx = parsedTransactions.find((t) => t.id === txId);
                     if (!tx) return;
+
+                    let assignedType = "expense";
                     if (target === "unaccounted_expense") {
                         await addToActual(
                             tx.label,
@@ -555,6 +562,7 @@
                             "expense",
                         );
                     } else if (target === "unaccounted_income") {
+                        assignedType = "income";
                         await addToActual(
                             tx.label,
                             tx.amount,
@@ -576,7 +584,7 @@
                         const registryItem = recurring.find(
                             (r) => r.name === target,
                         );
-                        const rType = registryItem
+                        assignedType = registryItem
                             ? registryItem.type
                             : "expense";
                         await addToActual(
@@ -584,36 +592,22 @@
                             tx.amount,
                             null,
                             "recurring",
-                            rType,
+                            assignedType,
                         );
                     }
+
                     setParsedTransactions((prev) =>
                         prev.map((t) =>
-                            t.id === txId ? { ...t, assignedTo: target } : t,
+                            t.id === txId
+                                ? {
+                                      ...t,
+                                      assignedTo: target,
+                                      type: assignedType,
+                                  }
+                                : t,
                         ),
                     );
-                };
-
-                const addManualParsedRow = () => {
-                    const newRow = {
-                        id: crypto.randomUUID(),
-                        date: new Date().toLocaleDateString("en-US", {
-                            month: "2-digit",
-                            day: "2-digit",
-                        }),
-                        label: "Manual Entry",
-                        amount: 0,
-                        assignedTo: "",
-                        isNew: true,
-                    };
-                    setParsedTransactions((prev) => [newRow, ...prev]);
-                    setTimeout(() => {
-                        if (scrollRef.current)
-                            scrollRef.current.scrollTo({
-                                top: 0,
-                                behavior: "smooth",
-                            });
-                    }, 50);
+                    await loadData();
                 };
 
                 const updateParsedRow = (id, updates) => {
@@ -674,7 +668,11 @@
                             const ovr = mOverrides.find(
                                 (o) => o.name === r.name,
                             );
-                            const act = mActuals.find((a) => a.name === r.name);
+                            const act = mActuals.find(
+                                (a) =>
+                                    a.name === r.name &&
+                                    a.categoryType === "recurring",
+                            );
                             const val =
                                 act && act.amount !== undefined
                                     ? act.amount
@@ -1009,7 +1007,9 @@
                                             const act = actuals.find(
                                                 (a) =>
                                                     a.name === item.name &&
-                                                    a.month === selectedMonth,
+                                                    a.month === selectedMonth &&
+                                                    a.categoryType ===
+                                                        "recurring",
                                             );
                                             const currentTarget = ovr
                                                 ? ovr.amount
@@ -1601,12 +1601,6 @@
                                         </div>
                                         <div className="flex gap-2">
                                             <button
-                                                onClick={addManualParsedRow}
-                                                className="bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 p-2 rounded-full px-4 text-xs font-bold transition hover:bg-indigo-600/40"
-                                            >
-                                                + Add Manual Row
-                                            </button>
-                                            <button
                                                 onClick={() =>
                                                     setShowRawText(!showRawText)
                                                 }
@@ -1706,9 +1700,6 @@
                                                                             },
                                                                         )
                                                                     }
-                                                                    autoFocus={
-                                                                        !!tx.isNew
-                                                                    }
                                                                 />
                                                             </div>
                                                             <div className="col-span-2">
@@ -1733,7 +1724,7 @@
                                                             </div>
                                                             <div className="col-span-4">
                                                                 <select
-                                                                    className={`input-dark w-full text-[10px] transition-all ${tx.assignedTo ? "border-emerald-500/50 ring-1 ring-emerald-500/20" : ""}`}
+                                                                    className={`input-dark w-full text-[10px] transition-all border-2 ${tx.type === "income" ? "border-emerald-500/50 ring-1 ring-emerald-500/20" : tx.type === "expense" ? "border-rose-500/50 ring-1 ring-rose-500/20" : ""}`}
                                                                     value={
                                                                         tx.assignedTo
                                                                     }
