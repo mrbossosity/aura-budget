@@ -3,7 +3,7 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1.0" />
-        <title>AuraBudget v3.11 | Intelligent Audit</title>
+        <title>AuraBudget v3.13 | Intelligent Audit</title>
         <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
         <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
         <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
@@ -128,6 +128,11 @@
                 actuals: "++id,month,name,amount,goalId,categoryType,type",
                 overrides: "++id,month,name,amount",
             });
+            const formatCur = (num) =>
+                Number(num).toLocaleString(undefined, {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                });
             const SmartInput = ({
                 initialValue,
                 placeholder,
@@ -497,10 +502,7 @@
                                 let foundDate = null;
                                 for (let pattern of datePatterns) {
                                     const match = lineText.match(pattern);
-                                    if (match) {
-                                        foundDate = match[0];
-                                        break;
-                                    }
+                                    if ((foundDate = match[0])) break;
                                 }
                                 const amountMatches =
                                     lineText.match(amountPattern);
@@ -657,15 +659,9 @@
                         const projInc = items
                             .filter((i) => i.type === "income")
                             .reduce((s, c) => s + c.amount, 0);
-                        let projExp = items
+                        const projExp = items
                             .filter((i) => i.type === "expense")
                             .reduce((s, c) => s + c.amount, 0);
-                        goals.forEach((g) => {
-                            const duration = (g.targetMonth || 0) + 1;
-                            if (mIdx < duration) {
-                                projExp += (g.targetAmount || 0) / duration;
-                            }
-                        });
                         const mActuals = actuals.filter(
                             (a) => a.month === mIdx,
                         );
@@ -715,7 +711,7 @@
                             realNet: realInc - realExp,
                         };
                     });
-                    const yearly = months.reduce(
+                    const registryYearly = months.reduce(
                         (acc, curr) => ({
                             projInc: acc.projInc + curr.projInc,
                             projExp: acc.projExp + curr.projExp,
@@ -724,7 +720,17 @@
                         }),
                         { projInc: 0, projExp: 0, realInc: 0, realExp: 0 },
                     );
-                    return { months, yearly };
+                    const totalGoalsAmount = goals.reduce(
+                        (s, g) => s + (g.targetAmount || 0),
+                        0,
+                    );
+                    return {
+                        months,
+                        yearly: {
+                            ...registryYearly,
+                            projExp: registryYearly.projExp + totalGoalsAmount,
+                        },
+                    };
                 }, [recurring, actuals, overrides, goals]);
                 return (
                     <div
@@ -750,7 +756,7 @@
                                 AuraBudget{""}
                                 <span className="text-indigo-500 text-sm font-normal">
                                     {" "}
-                                    v3.11
+                                    v3.13
                                 </span>
                             </h1>
                             <div className="flex items-center gap-4">
@@ -797,13 +803,15 @@
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <div className="glass p-6 rounded-3xl border-emerald-500/10">
                                         <h3 className="text-[10px] font-bold text-emerald-400 uppercase tracking-widest mb-4">
-                                            Annual Projected (Incl. Goals)
+                                            Annual Projected (Registry + Goals)
                                         </h3>
                                         <div className="flex justify-between items-end mb-4">
                                             <div>
                                                 <div className="text-2xl font-bold">
                                                     $
-                                                    {stats.yearly.projInc.toLocaleString()}
+                                                    {formatCur(
+                                                        stats.yearly.projInc,
+                                                    )}
                                                 </div>
                                                 <div className="text-[10px] text-slate-500">
                                                     TOTAL INCOME
@@ -812,10 +820,12 @@
                                             <div className="text-right">
                                                 <div className="text-2xl font-bold text-rose-400">
                                                     $
-                                                    {stats.yearly.projExp.toLocaleString()}
+                                                    {formatCur(
+                                                        stats.yearly.projExp,
+                                                    )}
                                                 </div>
                                                 <div className="text-[10px] text-slate-500">
-                                                    TOTAL EXPENSES+GOALS
+                                                    MAX EXPENSES
                                                 </div>
                                             </div>
                                         </div>
@@ -827,10 +837,10 @@
                                                 className={`text-lg font-bold font-mono ${stats.yearly.projInc - stats.yearly.projExp >= 0 ? "text-emerald-400" : "text-rose-400"}`}
                                             >
                                                 $
-                                                {(
+                                                {formatCur(
                                                     stats.yearly.projInc -
-                                                    stats.yearly.projExp
-                                                ).toLocaleString()}
+                                                        stats.yearly.projExp,
+                                                )}
                                             </div>
                                         </div>
                                     </div>
@@ -842,7 +852,9 @@
                                             <div>
                                                 <div className="text-2xl font-bold text-emerald-500">
                                                     $
-                                                    {stats.yearly.realInc.toLocaleString()}
+                                                    {formatCur(
+                                                        stats.yearly.realInc,
+                                                    )}
                                                 </div>
                                                 <div className="text-[10px] text-slate-500">
                                                     CASH FLOW IN
@@ -851,7 +863,9 @@
                                             <div className="text-right">
                                                 <div className="text-2xl font-bold text-rose-500">
                                                     $
-                                                    {stats.yearly.realExp.toLocaleString()}
+                                                    {formatCur(
+                                                        stats.yearly.realExp,
+                                                    )}
                                                 </div>
                                                 <div className="text-[10px] text-slate-500">
                                                     CASH FLOW OUT
@@ -866,10 +880,10 @@
                                                 className={`text-lg font-bold font-mono ${stats.yearly.realInc - stats.yearly.realExp >= 0 ? "text-emerald-500" : "text-rose-500"}`}
                                             >
                                                 $
-                                                {(
+                                                {formatCur(
                                                     stats.yearly.realInc -
-                                                    stats.yearly.realExp
-                                                ).toLocaleString()}
+                                                        stats.yearly.realExp,
+                                                )}
                                             </div>
                                         </div>
                                     </div>
@@ -901,9 +915,12 @@
                                                             </span>
                                                             <span className="text-emerald-400/60">
                                                                 +$
-                                                                {stats.months[
-                                                                    i
-                                                                ].projInc.toLocaleString()}
+                                                                {formatCur(
+                                                                    stats
+                                                                        .months[
+                                                                        i
+                                                                    ].projInc,
+                                                                )}
                                                             </span>
                                                         </div>
                                                         <div className="flex justify-between text-[10px] font-mono mb-1">
@@ -912,9 +929,12 @@
                                                             </span>
                                                             <span className="text-emerald-400 font-bold">
                                                                 +$
-                                                                {stats.months[
-                                                                    i
-                                                                ].realInc.toLocaleString()}
+                                                                {formatCur(
+                                                                    stats
+                                                                        .months[
+                                                                        i
+                                                                    ].realInc,
+                                                                )}
                                                             </span>
                                                         </div>
                                                         <div
@@ -932,16 +952,17 @@
                                                                     ? "+"
                                                                     : ""}
                                                                 $
-                                                                {(
+                                                                {formatCur(
                                                                     stats
                                                                         .months[
                                                                         i
                                                                     ].realInc -
-                                                                    stats
-                                                                        .months[
-                                                                        i
-                                                                    ].projInc
-                                                                ).toLocaleString()}
+                                                                        stats
+                                                                            .months[
+                                                                            i
+                                                                        ]
+                                                                            .projInc,
+                                                                )}
                                                             </span>
                                                         </div>
                                                     </div>
@@ -952,9 +973,12 @@
                                                             </span>
                                                             <span className="text-rose-400/60">
                                                                 -$
-                                                                {stats.months[
-                                                                    i
-                                                                ].projExp.toLocaleString()}
+                                                                {formatCur(
+                                                                    stats
+                                                                        .months[
+                                                                        i
+                                                                    ].projExp,
+                                                                )}
                                                             </span>
                                                         </div>
                                                         <div className="flex justify-between text-[10px] font-mono mb-1">
@@ -963,9 +987,12 @@
                                                             </span>
                                                             <span className="text-rose-400 font-bold">
                                                                 -$
-                                                                {stats.months[
-                                                                    i
-                                                                ].realExp.toLocaleString()}
+                                                                {formatCur(
+                                                                    stats
+                                                                        .months[
+                                                                        i
+                                                                    ].realExp,
+                                                                )}
                                                             </span>
                                                         </div>
                                                         <div
@@ -983,16 +1010,17 @@
                                                                     ? "+"
                                                                     : ""}
                                                                 $
-                                                                {(
+                                                                {formatCur(
                                                                     stats
                                                                         .months[
                                                                         i
                                                                     ].projExp -
-                                                                    stats
-                                                                        .months[
-                                                                        i
-                                                                    ].realExp
-                                                                ).toLocaleString()}
+                                                                        stats
+                                                                            .months[
+                                                                            i
+                                                                        ]
+                                                                            .realExp,
+                                                                )}
                                                             </span>
                                                         </div>
                                                     </div>
@@ -1005,9 +1033,12 @@
                                                                 className={`font-bold ${stats.months[i].projNet >= 0 ? "text-emerald-400/60" : "text-rose-500/60"}`}
                                                             >
                                                                 $
-                                                                {stats.months[
-                                                                    i
-                                                                ].projNet.toLocaleString()}
+                                                                {formatCur(
+                                                                    stats
+                                                                        .months[
+                                                                        i
+                                                                    ].projNet,
+                                                                )}
                                                             </span>
                                                         </div>
                                                         <div className="flex justify-between text-[10px] font-mono mb-1">
@@ -1018,9 +1049,12 @@
                                                                 className={`font-bold ${stats.months[i].realNet >= 0 ? "text-emerald-400" : "text-rose-500"}`}
                                                             >
                                                                 $
-                                                                {stats.months[
-                                                                    i
-                                                                ].realNet.toLocaleString()}
+                                                                {formatCur(
+                                                                    stats
+                                                                        .months[
+                                                                        i
+                                                                    ].realNet,
+                                                                )}
                                                             </span>
                                                         </div>
                                                         <div
@@ -1040,16 +1074,17 @@
                                                                     ? "+"
                                                                     : ""}
                                                                 $
-                                                                {(
+                                                                {formatCur(
                                                                     stats
                                                                         .months[
                                                                         i
                                                                     ].realNet -
-                                                                    stats
-                                                                        .months[
-                                                                        i
-                                                                    ].projNet
-                                                                ).toLocaleString()}
+                                                                        stats
+                                                                            .months[
+                                                                            i
+                                                                        ]
+                                                                            .projNet,
+                                                                )}
                                                             </span>
                                                         </div>
                                                     </div>
@@ -1186,7 +1221,9 @@
                                                         </div>
                                                         <div className="col-span-3 px-2 flex justify-center text-xs font-mono text-slate-500">
                                                             $
-                                                            {currentTarget.toLocaleString()}
+                                                            {formatCur(
+                                                                currentTarget,
+                                                            )}
                                                         </div>
                                                         <div className="col-span-3 px-2">
                                                             <SmartInput
@@ -1385,8 +1422,7 @@
                                                 <div className="mb-2 flex justify-between items-end">
                                                     <div>
                                                         <div className="text-xl font-mono font-bold">
-                                                            $
-                                                            {spent.toLocaleString()}
+                                                            ${formatCur(spent)}
                                                         </div>
                                                         <div className="text-[10px] text-cyan-500/70 uppercase">
                                                             Total Contributed
@@ -1395,7 +1431,9 @@
                                                     <div className="text-right">
                                                         <div className="text-sm font-mono text-slate-400">
                                                             of $
-                                                            {g.targetAmount.toLocaleString()}
+                                                            {formatCur(
+                                                                g.targetAmount,
+                                                            )}
                                                         </div>
                                                     </div>
                                                 </div>
