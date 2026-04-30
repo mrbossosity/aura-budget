@@ -3,7 +3,7 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1.0" />
-        <title>AuraBudget v3.1 | Intelligent Audit</title>
+        <title>AuraBudget v3.11 | Intelligent Audit</title>
         <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
         <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
         <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
@@ -18,25 +18,49 @@
         <style>
             body {
                 font-family: "Inter", sans-serif;
-                background-color: #0f172a;
-                color: #f8fafc;
                 margin: 0;
                 overflow-x: hidden;
+                transition:
+                    background-color 0.3s,
+                    color 0.3s;
+            }
+            body.dark {
+                background-color: #0f172a;
+                color: #f8fafc;
+            }
+            body.light {
+                background-color: #f1f5f9;
+                color: #1e293b;
             }
             .glass {
-                background: rgba(30, 41, 59, 0.7);
                 backdrop-filter: blur(12px);
                 border: 1px solid rgba(255, 255, 255, 0.1);
+                transition: background 0.3s;
+            }
+            .dark .glass {
+                background: rgba(30, 41, 59, 0.7);
+                border-color: rgba(255, 255, 255, 0.1);
+            }
+            .light .glass {
+                background: rgba(255, 255, 255, 0.7);
+                border-color: rgba(0, 0, 0, 0.05);
             }
             .input-dark {
-                background: rgba(15, 23, 42, 0.6);
                 border: 1px solid rgba(255, 255, 255, 0.1);
                 border-radius: 0.5rem;
                 padding: 0.5rem;
-                color: white;
                 outline: none;
                 transition: all 0.2s;
                 font-size: 0.875rem;
+            }
+            .dark .input-dark {
+                background: rgba(15, 23, 42, 0.6);
+                color: white;
+            }
+            .light .input-dark {
+                background: white;
+                color: #1e293b;
+                border-color: #cbd5e1;
             }
             .nav-btn {
                 padding: 0.5rem 1rem;
@@ -52,6 +76,9 @@
             .month-col {
                 min-width: 180px;
                 border-right: 1px solid rgba(255, 255, 255, 0.05);
+            }
+            .light .month-col {
+                border-right-color: rgba(0, 0, 0, 0.05);
             }
             ::-webkit-scrollbar {
                 height: 6px;
@@ -74,7 +101,7 @@
             }
         </style>
     </head>
-    <body>
+    <body class="dark">
         <div id="root"></div>
         <script type="text/babel">
             const { useState, useEffect, useMemo, useRef } = React;
@@ -159,6 +186,7 @@
                 const [actuals, setActuals] = useState([]);
                 const [overrides, setOverrides] = useState([]);
                 const [showModal, setShowModal] = useState(null);
+                const [theme, setTheme] = useState("dark");
                 const [regForm, setRegForm] = useState({
                     name: "",
                     amount: "",
@@ -187,7 +215,17 @@
                 const scrollRef = useRef(null);
                 useEffect(() => {
                     loadData();
+                    const savedTheme =
+                        localStorage.getItem("auraTheme") || "dark";
+                    setTheme(savedTheme);
+                    document.body.className = savedTheme;
                 }, [selectedMonth]);
+                const toggleTheme = () => {
+                    const newTheme = theme === "dark" ? "light" : "dark";
+                    setTheme(newTheme);
+                    localStorage.setItem("auraTheme", newTheme);
+                    document.body.className = newTheme;
+                };
                 const loadData = async () => {
                     const [r, g, a, o] = await Promise.all([
                         db.recurring.toArray(),
@@ -631,9 +669,6 @@
                         const mActuals = actuals.filter(
                             (a) => a.month === mIdx,
                         );
-                        const mOverrides = overrides.filter(
-                            (o) => o.name === r.name && o.month === mIdx,
-                        );
                         let realInc = 0;
                         let realExp = 0;
                         items.forEach((r) => {
@@ -715,38 +750,46 @@
                                 AuraBudget{""}
                                 <span className="text-indigo-500 text-sm font-normal">
                                     {" "}
-                                    v3.1
+                                    v3.11
                                 </span>
                             </h1>
-                            <nav className="flex glass p-1 rounded-xl gap-1">
-                                {[
-                                    "dashboard",
-                                    "reconcile",
-                                    "registry",
-                                    "goals",
-                                ].map((t) => (
-                                    <button
-                                        key={t}
-                                        onClick={() => setView(t)}
-                                        className={`nav-btn capitalize ${view === t ? "nav-btn-active" : "text-slate-400"}`}
-                                    >
-                                        {t}
-                                    </button>
-                                ))}
-                            </nav>
+                            <div className="flex items-center gap-4">
+                                <button
+                                    onClick={toggleTheme}
+                                    className="p-2 glass rounded-full w-10 h-10 flex items-center justify-center text-lg"
+                                >
+                                    {theme === "dark" ? "☀️" : "🌙"}
+                                </button>
+                                <nav className="flex glass p-1 rounded-xl gap-1">
+                                    {[
+                                        "dashboard",
+                                        "reconcile",
+                                        "registry",
+                                        "goals",
+                                    ].map((t) => (
+                                        <button
+                                            key={t}
+                                            onClick={() => setView(t)}
+                                            className={`nav-btn capitalize ${view === t ? "nav-btn-active" : theme === "dark" ? "text-slate-400" : "text-slate-600"}`}
+                                        >
+                                            {t}
+                                        </button>
+                                    ))}
+                                </nav>
+                            </div>
                         </header>
                         {view === "dashboard" && (
                             <div className="animate-in fade-in space-y-6">
                                 <div className="flex justify-end gap-3">
                                     <button
                                         onClick={handleExport}
-                                        className="text-[10px] font-bold text-slate-400 uppercase tracking-widest hover:text-white transition-colors glass px-4 py-2 rounded-lg border-slate-700"
+                                        className={`text-[10px] font-bold uppercase tracking-widest hover:text-white transition-colors glass px-4 py-2 rounded-lg border-slate-700 ${theme === "dark" ? "text-slate-400" : "text-slate-600"}`}
                                     >
                                         Export Data
                                     </button>
                                     <button
                                         onClick={handleImport}
-                                        className="text-[10px] font-bold text-slate-400 uppercase tracking-widest hover:text-white transition-colors glass px-4 py-2 rounded-lg border-slate-700"
+                                        className={`text-[10px] font-bold uppercase tracking-widest hover:text-white transition-colors glass px-4 py-2 rounded-lg border-slate-700 ${theme === "dark" ? "text-slate-400" : "text-slate-600"}`}
                                     >
                                         Import Data
                                     </button>
@@ -831,8 +874,12 @@
                                         </div>
                                     </div>
                                 </div>
-                                <div className="glass rounded-2xl overflow-hidden border border-slate-800 shadow-2xl">
-                                    <div className="p-4 bg-slate-800/30 border-b border-slate-800">
+                                <div
+                                    className={`glass rounded-2xl overflow-hidden border shadow-2xl ${theme === "dark" ? "border-slate-800" : "border-slate-300"}`}
+                                >
+                                    <div
+                                        className={`p-4 border-b ${theme === "dark" ? "bg-slate-800/30 border-slate-800" : "bg-slate-200/50 border-slate-300"}`}
+                                    >
                                         <h2 className="text-sm font-bold uppercase tracking-widest text-slate-400">
                                             12-Month Comparison & Forecast
                                         </h2>
@@ -949,34 +996,32 @@
                                                             </span>
                                                         </div>
                                                     </div>
-                                                    <div className="mt-4 flex flex-col gap-3">
-                                                        <div className="flex justify-between items-end">
-                                                            <div className="text-left">
-                                                                <div className="text-[8px] text-slate-500 uppercase">
-                                                                    Proj. Net
-                                                                </div>
-                                                                <div
-                                                                    className={`text-[11px] font-bold font-mono ${stats.months[i].projNet >= 0 ? "text-emerald-400/70" : "text-rose-500/70"}`}
-                                                                >
-                                                                    $
-                                                                    {stats.months[
-                                                                        i
-                                                                    ].projNet.toLocaleString()}
-                                                                </div>
-                                                            </div>
-                                                            <div className="text-right">
-                                                                <div className="text-[8px] text-slate-500 uppercase">
-                                                                    Real. Net
-                                                                </div>
-                                                                <div
-                                                                    className={`text-lg font-bold font-mono ${stats.months[i].realNet >= 0 ? "text-emerald-400" : "text-rose-500"}`}
-                                                                >
-                                                                    $
-                                                                    {stats.months[
-                                                                        i
-                                                                    ].realNet.toLocaleString()}
-                                                                </div>
-                                                            </div>
+                                                    <div className="mt-4 flex flex-col gap-1">
+                                                        <div className="flex justify-between text-[10px] font-mono mb-1">
+                                                            <span className="text-slate-500 uppercase">
+                                                                PROJ. NET
+                                                            </span>
+                                                            <span
+                                                                className={`font-bold ${stats.months[i].projNet >= 0 ? "text-emerald-400/60" : "text-rose-500/60"}`}
+                                                            >
+                                                                $
+                                                                {stats.months[
+                                                                    i
+                                                                ].projNet.toLocaleString()}
+                                                            </span>
+                                                        </div>
+                                                        <div className="flex justify-between text-[10px] font-mono mb-1">
+                                                            <span className="text-slate-500 uppercase font-bold">
+                                                                REAL. NET
+                                                            </span>
+                                                            <span
+                                                                className={`font-bold ${stats.months[i].realNet >= 0 ? "text-emerald-400" : "text-rose-500"}`}
+                                                            >
+                                                                $
+                                                                {stats.months[
+                                                                    i
+                                                                ].realNet.toLocaleString()}
+                                                            </span>
                                                         </div>
                                                         <div
                                                             className={`flex justify-between text-[9px] font-mono pt-1 border-t border-slate-800/30 ${stats.months[i].realNet - stats.months[i].projNet >= 0 ? "text-emerald-400" : "text-rose-400"}`}
@@ -1032,7 +1077,11 @@
                                                 <option
                                                     key={i}
                                                     value={i}
-                                                    className="bg-slate-900"
+                                                    className={
+                                                        theme === "dark"
+                                                            ? "bg-slate-900"
+                                                            : "bg-white"
+                                                    }
                                                 >
                                                     {m} 2026
                                                 </option>
@@ -1058,13 +1107,19 @@
                                         </button>
                                     </div>
                                 </div>
-                                <div className="text-[10px] text-slate-500 uppercase font-bold tracking-widest text-center glass py-2 rounded-lg border-indigo-500/10">
+                                <div
+                                    className={`text-[10px] uppercase font-bold tracking-widest text-center glass py-2 rounded-lg border-indigo-500/10 ${theme === "dark" ? "text-slate-500" : "text-slate-600"}`}
+                                >
                                     Spatial AI Enabled: Drag & Drop PDF
                                     statements to parse grid-aligned
                                     transactions
                                 </div>
-                                <div className="glass rounded-2xl overflow-hidden border border-slate-800">
-                                    <div className="p-4 grid grid-cols-12 text-[10px] uppercase font-bold text-slate-500 bg-slate-800/30">
+                                <div
+                                    className={`glass rounded-2xl overflow-hidden border ${theme === "dark" ? "border-slate-800" : "border-slate-300"}`}
+                                >
+                                    <div
+                                        className={`p-4 grid grid-cols-12 text-[10px] uppercase font-bold text-slate-500 ${theme === "dark" ? "bg-slate-800/30" : "bg-slate-200"}`}
+                                    >
                                         <div className="col-span-6">
                                             Category
                                         </div>
@@ -1075,143 +1130,155 @@
                                             Actual
                                         </div>
                                     </div>
-                                    {sortedRecurring
-                                        .filter(
-                                            (r) =>
-                                                selectedMonth >=
-                                                    (r.startMonth ?? 0) &&
-                                                selectedMonth <=
-                                                    (r.endMonth ?? 11),
-                                        )
-                                        .map((item) => {
-                                            const ovr = overrides.find(
-                                                (o) =>
-                                                    o.name === item.name &&
-                                                    o.month === selectedMonth,
-                                            );
-                                            const act = actuals.find(
-                                                (a) =>
-                                                    a.name === item.name &&
-                                                    a.month === selectedMonth &&
-                                                    a.categoryType ===
-                                                        "recurring",
-                                            );
-                                            const currentTarget = ovr
-                                                ? ovr.amount
-                                                : item.amount;
-                                            const isIncome =
-                                                item.type === "income";
-                                            return (
-                                                <div
-                                                    key={item.id}
-                                                    className="grid grid-cols-12 items-center p-3 border-b border-slate-800/50"
-                                                >
-                                                    <div className="col-span-6 flex items-center gap-2">
-                                                        <span
-                                                            className={`w-1.5 h-1.5 rounded-full ${isIncome ? "bg-emerald-500" : "bg-rose-500"}`}
-                                                        ></span>
-                                                        <span className="text-sm">
-                                                            {item.name}
-                                                            {""}
-                                                            {item.oneTime && (
-                                                                <span className="text-[9px] bg-slate-800 text-slate-400 px-1 rounded ml-1">
-                                                                    1T
-                                                                </span>
-                                                            )}
-                                                        </span>
-                                                    </div>
-                                                    <div className="col-span-3 px-2 flex justify-center text-xs font-mono text-slate-500">
-                                                        $
-                                                        {currentTarget.toLocaleString()}
-                                                    </div>
-                                                    <div className="col-span-3 px-2">
-                                                        <SmartInput
-                                                            initialValue={
-                                                                act
-                                                                    ? act.amount
-                                                                    : ""
-                                                            }
-                                                            placeholder={
-                                                                currentTarget
-                                                            }
-                                                            onSave={(v) =>
-                                                                updateActual(
-                                                                    item.name,
-                                                                    v,
-                                                                    null,
-                                                                    "recurring",
-                                                                    item.type,
-                                                                )
-                                                            }
-                                                            className={`input-dark w-full text-center font-bold ${isIncome ? "text-emerald-400" : "text-rose-500"}`}
-                                                        />
-                                                    </div>
-                                                </div>
-                                            );
-                                        })}
-                                    {actuals
-                                        .filter(
-                                            (a) =>
-                                                a.month === selectedMonth &&
-                                                (a.categoryType ===
-                                                    "unaccounted" ||
-                                                    a.categoryType === "goal"),
-                                        )
-                                        .map((a) => {
-                                            const isInc = a.type === "income";
-                                            const colorClass = isInc
-                                                ? "text-emerald-400"
-                                                : "text-rose-500";
-                                            return (
-                                                <div
-                                                    key={a.id}
-                                                    className="grid grid-cols-12 items-center p-3 border-b border-slate-800/50 bg-slate-800/10"
-                                                >
-                                                    <div className="col-span-6 flex items-center justify-between pr-4">
-                                                        <div className="flex items-center gap-2">
+                                    <div
+                                        className={
+                                            theme === "dark"
+                                                ? "divide-y divide-slate-800"
+                                                : "divide-y divide-slate-200"
+                                        }
+                                    >
+                                        {sortedRecurring
+                                            .filter(
+                                                (r) =>
+                                                    selectedMonth >=
+                                                        (r.startMonth ?? 0) &&
+                                                    selectedMonth <=
+                                                        (r.endMonth ?? 11),
+                                            )
+                                            .map((item) => {
+                                                const ovr = overrides.find(
+                                                    (o) =>
+                                                        o.name === item.name &&
+                                                        o.month ===
+                                                            selectedMonth,
+                                                );
+                                                const act = actuals.find(
+                                                    (a) =>
+                                                        a.name === item.name &&
+                                                        a.month ===
+                                                            selectedMonth &&
+                                                        a.categoryType ===
+                                                            "recurring",
+                                                );
+                                                const currentTarget = ovr
+                                                    ? ovr.amount
+                                                    : item.amount;
+                                                const isIncome =
+                                                    item.type === "income";
+                                                return (
+                                                    <div
+                                                        key={item.id}
+                                                        className="grid grid-cols-12 items-center p-3"
+                                                    >
+                                                        <div className="col-span-6 flex items-center gap-2">
                                                             <span
-                                                                className={`w-1.5 h-1.5 rounded-full ${isInc ? "bg-emerald-500" : "bg-rose-500"}`}
+                                                                className={`w-1.5 h-1.5 rounded-full ${isIncome ? "bg-emerald-500" : "bg-rose-500"}`}
                                                             ></span>
-                                                            <span
-                                                                className={`text-sm italic ${isInc ? "text-emerald-300" : "text-rose-300"}`}
-                                                            >
-                                                                {a.name}
+                                                            <span className="text-sm">
+                                                                {item.name}
+                                                                {""}
+                                                                {item.oneTime && (
+                                                                    <span className="text-[9px] bg-slate-800 text-slate-400 px-1 rounded ml-1">
+                                                                        1T
+                                                                    </span>
+                                                                )}
                                                             </span>
                                                         </div>
-                                                        <button
-                                                            onClick={() =>
-                                                                deleteActual(
-                                                                    a.id,
-                                                                )
-                                                            }
-                                                            className="text-slate-500/50 hover:text-rose-400 text-xs"
-                                                        >
-                                                            ✕
-                                                        </button>
+                                                        <div className="col-span-3 px-2 flex justify-center text-xs font-mono text-slate-500">
+                                                            $
+                                                            {currentTarget.toLocaleString()}
+                                                        </div>
+                                                        <div className="col-span-3 px-2">
+                                                            <SmartInput
+                                                                initialValue={
+                                                                    act
+                                                                        ? act.amount
+                                                                        : ""
+                                                                }
+                                                                placeholder={
+                                                                    currentTarget
+                                                                }
+                                                                onSave={(v) =>
+                                                                    updateActual(
+                                                                        item.name,
+                                                                        v,
+                                                                        null,
+                                                                        "recurring",
+                                                                        item.type,
+                                                                    )
+                                                                }
+                                                                className={`input-dark w-full text-center font-bold ${isIncome ? "text-emerald-400" : "text-rose-500"}`}
+                                                            />
+                                                        </div>
                                                     </div>
-                                                    <div className="col-span-3 text-center text-slate-700">
-                                                        —
+                                                );
+                                            })}
+                                        {actuals
+                                            .filter(
+                                                (a) =>
+                                                    a.month === selectedMonth &&
+                                                    (a.categoryType ===
+                                                        "unaccounted" ||
+                                                        a.categoryType ===
+                                                            "goal"),
+                                            )
+                                            .map((a) => {
+                                                const isInc =
+                                                    a.type === "income";
+                                                const colorClass = isInc
+                                                    ? "text-emerald-400"
+                                                    : "text-rose-500";
+                                                return (
+                                                    <div
+                                                        key={a.id}
+                                                        className={`grid grid-cols-12 items-center p-3 ${theme === "dark" ? "bg-slate-800/10" : "bg-slate-200/40"}`}
+                                                    >
+                                                        <div className="col-span-6 flex items-center justify-between pr-4">
+                                                            <div className="flex items-center gap-2">
+                                                                <span
+                                                                    className={`w-1.5 h-1.5 rounded-full ${isInc ? "bg-emerald-500" : "bg-rose-500"}`}
+                                                                ></span>
+                                                                <span
+                                                                    className={`text-sm italic ${isInc ? "text-emerald-300" : "text-rose-300"}`}
+                                                                >
+                                                                    {a.name}
+                                                                </span>
+                                                            </div>
+                                                            <button
+                                                                onClick={() =>
+                                                                    deleteActual(
+                                                                        a.id,
+                                                                    )
+                                                                }
+                                                                className="text-slate-500/50 hover:text-rose-400 text-xs"
+                                                            >
+                                                                ✕
+                                                            </button>
+                                                        </div>
+                                                        <div className="col-span-3 text-center text-slate-700">
+                                                            —
+                                                        </div>
+                                                        <div className="col-span-3 px-2">
+                                                            <SmartInput
+                                                                className={`input-dark w-full text-center font-bold ${colorClass}`}
+                                                                initialValue={
+                                                                    a.amount
+                                                                }
+                                                                onSave={(v) =>
+                                                                    updateActual(
+                                                                        a.name,
+                                                                        v,
+                                                                        a.goalId,
+                                                                        a.categoryType,
+                                                                        a.type,
+                                                                    )
+                                                                }
+                                                            />
+                                                        </div>
                                                     </div>
-                                                    <div className="col-span-3 px-2">
-                                                        <SmartInput
-                                                            className={`input-dark w-full text-center font-bold ${colorClass}`}
-                                                            initialValue={
-                                                                a.amount
-                                                            }
-                                                            onSave={(v) =>
-                                                                updateActual(
-                                                                    a.name,
-                                                                    v,
-                                                                    a.goalId,
-                                                                    a.categoryType,
-                                                                    a.type,
-                                                                )
-                                                            }
-                                                        />
-                                                    </div>
-                                                </div>
-                                            );
-                                        })}
+                                                );
+                                            })}
+                                    </div>
                                 </div>
                             </div>
                         )}
@@ -1266,7 +1333,7 @@
                                         </select>
                                         <button
                                             onClick={addGoal}
-                                            className="col-span-2 bg-cyan-600 p-3 rounded-xl font-bold hover:bg-cyan-500 transition"
+                                            className="col-span-2 bg-cyan-600 p-3 rounded-xl font-bold hover:bg-cyan-500 transition text-white"
                                         >
                                             Establish Goal
                                         </button>
@@ -1395,7 +1462,7 @@
                                         </select>
                                         <button
                                             onClick={addRecurring}
-                                            className="bg-indigo-600 p-2 rounded-xl font-bold hover:bg-indigo-500 transition"
+                                            className="bg-indigo-600 p-2 rounded-xl font-bold hover:bg-indigo-500 transition text-white"
                                         >
                                             Register Event
                                         </button>
@@ -1414,7 +1481,9 @@
                                                         })
                                                     }
                                                 />
-                                                <span className="text-sm font-medium text-slate-300 group-hover:text-white transition-colors">
+                                                <span
+                                                    className={`text-sm font-medium transition-colors ${theme === "dark" ? "text-slate-300 group-hover:text-white" : "text-slate-600 group-hover:text-black"}`}
+                                                >
                                                     One-time occurrence
                                                 </span>
                                             </label>
@@ -1494,8 +1563,12 @@
                                         </div>
                                     </div>
                                 </div>
-                                <div className="glass rounded-2xl overflow-hidden border border-slate-800">
-                                    <div className="p-3 bg-slate-800/30 grid grid-cols-12 text-[10px] font-bold uppercase text-slate-500">
+                                <div
+                                    className={`glass rounded-2xl overflow-hidden border ${theme === "dark" ? "border-slate-800" : "border-slate-300"}`}
+                                >
+                                    <div
+                                        className={`p-3 grid grid-cols-12 text-[10px] font-bold uppercase text-slate-500 ${theme === "dark" ? "bg-slate-800/30" : "bg-slate-200"}`}
+                                    >
                                         <div className="col-span-4">Label</div>
                                         <div className="col-span-2">Amount</div>
                                         <div className="col-span-2">Type</div>
@@ -1506,7 +1579,13 @@
                                             Action
                                         </div>
                                     </div>
-                                    <div className="divide-y divide-slate-800">
+                                    <div
+                                        className={
+                                            theme === "dark"
+                                                ? "divide-y divide-slate-800"
+                                                : "divide-y divide-slate-200"
+                                        }
+                                    >
                                         {sortedRecurring.map((item) => (
                                             <div
                                                 key={item.id}
@@ -1565,13 +1644,21 @@
                                                     >
                                                         <option
                                                             value="false"
-                                                            className="bg-slate-900"
+                                                            className={
+                                                                theme === "dark"
+                                                                    ? "bg-slate-900"
+                                                                    : "bg-white"
+                                                            }
                                                         >
                                                             RECURRING
                                                         </option>
                                                         <option
                                                             value="true"
-                                                            className="bg-slate-900"
+                                                            className={
+                                                                theme === "dark"
+                                                                    ? "bg-slate-900"
+                                                                    : "bg-white"
+                                                            }
                                                         >
                                                             ONE-TIME
                                                         </option>
@@ -1600,7 +1687,12 @@
                                                                 <option
                                                                     key={i}
                                                                     value={i}
-                                                                    className="bg-slate-900"
+                                                                    className={
+                                                                        theme ===
+                                                                        "dark"
+                                                                            ? "bg-slate-900"
+                                                                            : "bg-white"
+                                                                    }
                                                                 >
                                                                     {m}
                                                                 </option>
@@ -1640,7 +1732,12 @@
                                                                             value={
                                                                                 i
                                                                             }
-                                                                            className="bg-slate-900"
+                                                                            className={
+                                                                                theme ===
+                                                                                "dark"
+                                                                                    ? "bg-slate-900"
+                                                                                    : "bg-white"
+                                                                            }
                                                                         >
                                                                             {m}
                                                                         </option>
@@ -1687,7 +1784,7 @@
                                                 onClick={() =>
                                                     setShowRawText(!showRawText)
                                                 }
-                                                className={`p-2 rounded-full px-4 text-xs font-bold transition ${showRawText ? "bg-indigo-600text-white" : "bg-slate-800 text-slate-400 hover:bg-slate-700"}`}
+                                                className={`p-2 rounded-full px-4 text-xs font-bold transition ${showRawText ? "bg-indigo-600 text-white" : "bg-slate-800 text-slate-400 hover:bg-slate-700"}`}
                                             >
                                                 {showRawText
                                                     ? "Hide Layout String"
@@ -1695,7 +1792,7 @@
                                             </button>
                                             <button
                                                 onClick={handleCloseParser}
-                                                className="bg-slate-800 hover:bg-slate-700 p-2 rounded-full px-4 text-xs font-bold"
+                                                className="bg-slate-800 hover:bg-slate-700 p-2 rounded-full px-4 text-xs font-bold text-white"
                                             >
                                                 Close
                                             </button>
@@ -2037,7 +2134,7 @@
                                                             : "unaccounted",
                                                     )
                                                 }
-                                                className={`flex-1 py-3 rounded-xl font-bold ${showModal === "goalSpend" ? "bg-cyan-600" : unaccountedForm.type === "income" ? "bg-emerald-600" : "bg-rose-600"}`}
+                                                className={`flex-1 py-3 rounded-xl font-bold text-white ${showModal === "goalSpend" ? "bg-cyan-600" : unaccountedForm.type === "income" ? "bg-emerald-600" : "bg-rose-600"}`}
                                             >
                                                 Confirm
                                             </button>
