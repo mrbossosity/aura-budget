@@ -3,7 +3,7 @@
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1.0" />
-        <title>AuraBudget v3.0.2 | Intelligent Audit</title>
+        <title>AuraBudget v3.0.3 | Intelligent Audit</title>
         <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
         <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
         <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
@@ -98,7 +98,7 @@
             db.version(5).stores({
                 recurring: "++id,name,amount,type,startMonth,endMonth,oneTime",
                 goals: "++id,name,targetAmount,targetMonth",
-                actuals: "++id,month,name,amount,goalId,categoryType",
+                actuals: "++id,month,name,amount,goalId,categoryType,type",
                 overrides: "++id,month,name,amount",
             });
 
@@ -173,6 +173,7 @@
                     name: "",
                     amount: "",
                     goalId: "",
+                    type: "expense",
                 });
                 const [goalForm, setGoalForm] = useState({
                     name: "",
@@ -324,15 +325,25 @@
                     loadData();
                 };
 
-                const addExpenseTransaction = async (type) => {
+                const addExpenseTransaction = async (catType) => {
                     await db.actuals.add({
                         month: selectedMonth,
                         name: unaccountedForm.name,
                         amount: parseFloat(unaccountedForm.amount),
-                        goalId: type === "goal" ? unaccountedForm.goalId : null,
-                        categoryType: type,
+                        goalId:
+                            catType === "goal" ? unaccountedForm.goalId : null,
+                        categoryType: catType,
+                        type:
+                            catType === "goal"
+                                ? "expense"
+                                : unaccountedForm.type,
                     });
-                    setUnaccountedForm({ name: "", amount: "", goalId: "" });
+                    setUnaccountedForm({
+                        name: "",
+                        amount: "",
+                        goalId: "",
+                        type: "expense",
+                    });
                     setShowModal(null);
                     loadData();
                 };
@@ -353,7 +364,8 @@
                     name,
                     amount,
                     goalId = null,
-                    type = "recurring",
+                    catType = "recurring",
+                    itemType = "expense",
                 ) => {
                     const existing = actuals.find(
                         (a) => a.name === name && a.month === selectedMonth,
@@ -369,7 +381,8 @@
                             name,
                             amount: val,
                             goalId,
-                            categoryType: type,
+                            categoryType: catType,
+                            type: itemType,
                         });
                     }
                     loadData();
@@ -379,7 +392,8 @@
                     name,
                     amount,
                     goalId = null,
-                    type = "recurring",
+                    catType = "recurring",
+                    itemType = "expense",
                 ) => {
                     const existing = actuals.find(
                         (a) => a.name === name && a.month === selectedMonth,
@@ -395,7 +409,8 @@
                             name,
                             amount: val,
                             goalId,
-                            categoryType: type,
+                            categoryType: catType,
+                            type: itemType,
                         });
                     }
                     loadData();
@@ -531,19 +546,46 @@
                 const assignTransaction = async (txId, target) => {
                     const tx = parsedTransactions.find((t) => t.id === txId);
                     if (!tx) return;
-                    if (target === "unaccounted") {
+                    if (target === "unaccounted_expense") {
                         await addToActual(
                             tx.label,
                             tx.amount,
                             null,
                             "unaccounted",
+                            "expense",
+                        );
+                    } else if (target === "unaccounted_income") {
+                        await addToActual(
+                            tx.label,
+                            tx.amount,
+                            null,
+                            "unaccounted",
+                            "income",
                         );
                     } else if (target.startsWith("goal_")) {
                         const goalId = parseInt(target.replace("goal_", ""));
                         const goal = goals.find((g) => g.id === goalId);
-                        await addToActual(goal.name, tx.amount, goalId, "goal");
+                        await addToActual(
+                            goal.name,
+                            tx.amount,
+                            goalId,
+                            "goal",
+                            "expense",
+                        );
                     } else {
-                        await addToActual(target, tx.amount, null, "recurring");
+                        const registryItem = recurring.find(
+                            (r) => r.name === target,
+                        );
+                        const rType = registryItem
+                            ? registryItem.type
+                            : "expense";
+                        await addToActual(
+                            target,
+                            tx.amount,
+                            null,
+                            "recurring",
+                            rType,
+                        );
                     }
                     setParsedTransactions((prev) =>
                         prev.map((t) =>
@@ -642,13 +684,22 @@
                             if (r.type === "income") realInc += val;
                             else realExp += val;
                         });
+                        const extraInc = mActuals
+                            .filter(
+                                (a) =>
+                                    a.categoryType === "unaccounted" &&
+                                    a.type === "income",
+                            )
+                            .reduce((s, c) => s + (c.amount || 0), 0);
                         const extraExp = mActuals
                             .filter(
                                 (a) =>
-                                    a.categoryType === "unaccounted" ||
+                                    (a.categoryType === "unaccounted" &&
+                                        a.type === "expense") ||
                                     a.categoryType === "goal",
                             )
                             .reduce((s, c) => s + (c.amount || 0), 0);
+                        realInc += extraInc;
                         realExp += extraExp;
                         return {
                             projInc,
@@ -699,7 +750,7 @@
                             <h1 className="text-2xl font-bold tracking-tighter">
                                 AuraBudget{" "}
                                 <span className="text-indigo-500 text-sm font-normal">
-                                    v3.0.2
+                                    v3.0.3
                                 </span>
                             </h1>
                             <nav className="flex glass p-1 rounded-xl gap-1">
@@ -910,9 +961,9 @@
                                             onClick={() =>
                                                 setShowModal("unaccounted")
                                             }
-                                            className="bg-rose-900/40 text-rose-200 text-xs px-4 py-2 rounded-xl border border-rose-500/30 transition hover:bg-rose-900/60"
+                                            className="bg-indigo-900/40 text-indigo-200 text-xs px-4 py-2 rounded-xl border border-indigo-500/30 transition hover:bg-indigo-900/60"
                                         >
-                                            + Unaccounted
+                                            + Unaccounted Flow
                                         </button>
                                         <button
                                             onClick={() =>
@@ -983,24 +1034,9 @@
                                                             )}
                                                         </span>
                                                     </div>
-                                                    <div className="col-span-3 px-2">
-                                                        <SmartInput
-                                                            initialValue={
-                                                                ovr
-                                                                    ? ovr.amount
-                                                                    : ""
-                                                            }
-                                                            placeholder={
-                                                                item.amount
-                                                            }
-                                                            onSave={(v) =>
-                                                                updateOverride(
-                                                                    item.name,
-                                                                    v,
-                                                                )
-                                                            }
-                                                            className="input-dark w-full text-center"
-                                                        />
+                                                    <div className="col-span-3 px-2 flex justify-center text-xs font-mono text-slate-500">
+                                                        $
+                                                        {currentTarget.toLocaleString()}
                                                     </div>
                                                     <div className="col-span-3 px-2">
                                                         <SmartInput
@@ -1016,6 +1052,9 @@
                                                                 updateActual(
                                                                     item.name,
                                                                     v,
+                                                                    null,
+                                                                    "recurring",
+                                                                    item.type,
                                                                 )
                                                             }
                                                             className={`input-dark w-full text-center font-bold ${isIncome ? "text-emerald-400" : "text-rose-500"}`}
@@ -1032,43 +1071,61 @@
                                                     "unaccounted" ||
                                                     a.categoryType === "goal"),
                                         )
-                                        .map((a) => (
-                                            <div
-                                                key={a.id}
-                                                className="grid grid-cols-12 items-center p-3 border-b border-slate-800/50 bg-rose-950/10"
-                                            >
-                                                <div className="col-span-6 flex items-center justify-between pr-4">
-                                                    <span className="text-sm italic text-rose-300">
-                                                        • {a.name}
-                                                    </span>
-                                                    <button
-                                                        onClick={() =>
-                                                            deleteActual(a.id)
-                                                        }
-                                                        className="text-rose-500/50 hover:text-rose-400 text-xs"
-                                                    >
-                                                        ✕
-                                                    </button>
+                                        .map((a) => {
+                                            const isInc = a.type === "income";
+                                            const colorClass = isInc
+                                                ? "text-emerald-400"
+                                                : "text-rose-500";
+                                            return (
+                                                <div
+                                                    key={a.id}
+                                                    className="grid grid-cols-12 items-center p-3 border-b border-slate-800/50 bg-slate-800/10"
+                                                >
+                                                    <div className="col-span-6 flex items-center justify-between pr-4">
+                                                        <div className="flex items-center gap-2">
+                                                            <span
+                                                                className={`w-1.5 h-1.5 rounded-full ${isInc ? "bg-emerald-500" : "bg-rose-500"}`}
+                                                            ></span>
+                                                            <span
+                                                                className={`text-sm italic ${isInc ? "text-emerald-300" : "text-rose-300"}`}
+                                                            >
+                                                                {a.name}
+                                                            </span>
+                                                        </div>
+                                                        <button
+                                                            onClick={() =>
+                                                                deleteActual(
+                                                                    a.id,
+                                                                )
+                                                            }
+                                                            className="text-slate-500/50 hover:text-rose-400 text-xs"
+                                                        >
+                                                            ✕
+                                                        </button>
+                                                    </div>
+                                                    <div className="col-span-3 text-center text-slate-700">
+                                                        —
+                                                    </div>
+                                                    <div className="col-span-3 px-2">
+                                                        <SmartInput
+                                                            className={`input-dark w-full text-center font-bold ${colorClass}`}
+                                                            initialValue={
+                                                                a.amount
+                                                            }
+                                                            onSave={(v) =>
+                                                                updateActual(
+                                                                    a.name,
+                                                                    v,
+                                                                    a.goalId,
+                                                                    a.categoryType,
+                                                                    a.type,
+                                                                )
+                                                            }
+                                                        />
+                                                    </div>
                                                 </div>
-                                                <div className="col-span-3 text-center text-slate-700">
-                                                    —
-                                                </div>
-                                                <div className="col-span-3 px-2">
-                                                    <SmartInput
-                                                        className="input-dark w-full text-center text-rose-500 font-bold"
-                                                        initialValue={a.amount}
-                                                        onSave={(v) =>
-                                                            updateActual(
-                                                                a.name,
-                                                                v,
-                                                                a.goalId,
-                                                                a.categoryType,
-                                                            )
-                                                        }
-                                                    />
-                                                </div>
-                                            </div>
-                                        ))}
+                                            );
+                                        })}
                                 </div>
                             </div>
                         )}
@@ -1695,7 +1752,41 @@
                                                                         Assign
                                                                         To...
                                                                     </option>
-                                                                    <optgroup label="Registry Categories">
+                                                                    <optgroup label="Registry - Income">
+                                                                        {recurring
+                                                                            .filter(
+                                                                                (
+                                                                                    r,
+                                                                                ) =>
+                                                                                    r.type ===
+                                                                                        "income" &&
+                                                                                    selectedMonth >=
+                                                                                        (r.startMonth ??
+                                                                                            0) &&
+                                                                                    selectedMonth <=
+                                                                                        (r.endMonth ??
+                                                                                            11),
+                                                                            )
+                                                                            .map(
+                                                                                (
+                                                                                    r,
+                                                                                ) => (
+                                                                                    <option
+                                                                                        key={
+                                                                                            r.id
+                                                                                        }
+                                                                                        value={
+                                                                                            r.name
+                                                                                        }
+                                                                                    >
+                                                                                        {
+                                                                                            r.name
+                                                                                        }
+                                                                                    </option>
+                                                                                ),
+                                                                            )}
+                                                                    </optgroup>
+                                                                    <optgroup label="Registry - Expenses">
                                                                         {recurring
                                                                             .filter(
                                                                                 (
@@ -1748,10 +1839,17 @@
                                                                             ),
                                                                         )}
                                                                     </optgroup>
-                                                                    <option value="unaccounted">
-                                                                        Flag as
+                                                                    <option value="unaccounted_income">
+                                                                        Unaccounted
+                                                                        Income
+                                                                        (Green
+                                                                        Flag)
+                                                                    </option>
+                                                                    <option value="unaccounted_expense">
                                                                         Unaccounted
                                                                         Expense
+                                                                        (Red
+                                                                        Flag)
                                                                     </option>
                                                                 </select>
                                                             </div>
@@ -1772,7 +1870,7 @@
                                         Record Flow
                                     </h2>
                                     <div className="space-y-4">
-                                        {showModal === "goalSpend" && (
+                                        {showModal === "goalSpend" ? (
                                             <select
                                                 className="input-dark w-full"
                                                 value={unaccountedForm.goalId}
@@ -1795,6 +1893,31 @@
                                                     </option>
                                                 ))}
                                             </select>
+                                        ) : (
+                                            <div className="flex gap-2">
+                                                <button
+                                                    onClick={() =>
+                                                        setUnaccountedForm({
+                                                            ...unaccountedForm,
+                                                            type: "income",
+                                                        })
+                                                    }
+                                                    className={`flex-1 py-2 text-xs font-bold rounded-lg border transition-all ${unaccountedForm.type === "income" ? "bg-emerald-600 border-emerald-400 text-white" : "bg-slate-800 border-slate-700 text-slate-500"}`}
+                                                >
+                                                    Income
+                                                </button>
+                                                <button
+                                                    onClick={() =>
+                                                        setUnaccountedForm({
+                                                            ...unaccountedForm,
+                                                            type: "expense",
+                                                        })
+                                                    }
+                                                    className={`flex-1 py-2 text-xs font-bold rounded-lg border transition-all ${unaccountedForm.type === "expense" ? "bg-rose-600 border-rose-400 text-white" : "bg-slate-800 border-slate-700 text-slate-500"}`}
+                                                >
+                                                    Expense
+                                                </button>
+                                            </div>
                                         )}
                                         <input
                                             className="input-dark w-full"
@@ -1838,7 +1961,7 @@
                                                             : "unaccounted",
                                                     )
                                                 }
-                                                className={`flex-1 py-3 rounded-xl font-bold ${showModal === "goalSpend" ? "bg-cyan-600" : "bg-rose-600"}`}
+                                                className={`flex-1 py-3 rounded-xl font-bold ${showModal === "goalSpend" ? "bg-cyan-600" : unaccountedForm.type === "income" ? "bg-emerald-600" : "bg-rose-600"}`}
                                             >
                                                 Confirm
                                             </button>
