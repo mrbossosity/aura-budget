@@ -356,6 +356,10 @@
                     setGoalForm({ name: "", targetAmount: "", targetMonth: 0 });
                     loadData();
                 };
+                const updateGoal = async (id, updates) => {
+                    await db.goals.update(id, updates);
+                    loadData();
+                };
                 const addExpenseTransaction = async (catType) => {
                     await db.actuals.add({
                         month: selectedMonth,
@@ -385,6 +389,13 @@
                 const deleteGoal = async (id) => {
                     if (confirm("Delete goal?")) {
                         await db.goals.delete(id);
+                        // Also clear actuals bound to this goal
+                        const relevantActuals = actuals.filter(
+                            (a) => String(a.goalId) === String(id),
+                        );
+                        for (let act of relevantActuals) {
+                            await db.actuals.delete(act.id);
+                        }
                         loadData();
                     }
                 };
@@ -396,7 +407,12 @@
                     itemType = "expense",
                 ) => {
                     const existing = actuals.find(
-                        (a) => a.name === name && a.month === selectedMonth,
+                        (a) =>
+                            a.name === name &&
+                            a.month === selectedMonth &&
+                            a.categoryType === catType &&
+                            (goalId === null ||
+                                String(a.goalId) === String(goalId)),
                     );
                     const val = parseFloat(amount);
                     if (existing) {
@@ -735,6 +751,62 @@
                         },
                     };
                 }, [recurring, actuals, overrides, goals]);
+
+                // Advanced metrics calculation for Cumulative & Dynamic Year-End Projection
+                const toDateMetrics = useMemo(() => {
+                    const currentMonthIdx = selectedMonth; // dropdown selected month acts as point in time
+
+                    // 1) Cumulative actual income and spending to date (0 up to currentMonthIdx inclusive)
+                    let cumIncome = 0;
+                    let cumExpenses = 0;
+
+                    for (let m = 0; m <= currentMonthIdx; m++) {
+                        cumIncome += stats.months[m].realInc;
+                        cumExpenses += stats.months[m].realExp;
+                    }
+                    const cumNet = cumIncome - cumExpenses;
+
+                    // 2) Projected forward from next month to December (currentMonthIdx + 1 to 11)
+                    let remainingProjIncome = 0;
+                    let remainingProjExpenses = 0;
+
+                    for (let m = currentMonthIdx + 1; m < 12; m++) {
+                        remainingProjIncome += stats.months[m].projInc;
+                        remainingProjExpenses += stats.months[m].projExp;
+                    }
+
+                    // 3) Goal targets vs actual spent on them year-to-date across all months
+                    let totalGoalTargets = goals.reduce(
+                        (s, g) => s + (g.targetAmount || 0),
+                        0,
+                    );
+                    let totalGoalSpent = actuals
+                        .filter((a) => a.categoryType === "goal")
+                        .reduce((s, c) => s + (c.amount || 0), 0);
+
+                    // Outstanding goal contribution assuming all goals are fully spent by end of year
+                    const remainingGoalNeed = Math.max(
+                        0,
+                        totalGoalTargets - totalGoalSpent,
+                    );
+
+                    // Dynamic End of Year (EOY) Projection
+                    const projectedEoyIncome = cumIncome + remainingProjIncome;
+                    const projectedEoyExpenses =
+                        cumExpenses + remainingProjExpenses + remainingGoalNeed;
+                    const projectedEoyNet =
+                        projectedEoyIncome - projectedEoyExpenses;
+
+                    return {
+                        cumIncome,
+                        cumExpenses,
+                        cumNet,
+                        projectedEoyIncome,
+                        projectedEoyExpenses,
+                        projectedEoyNet,
+                    };
+                }, [stats, selectedMonth, goals, actuals]);
+
                 return (
                     <div
                         className="min-h-screen p-4 md:p-8 max-w-6xl mx-auto"
@@ -847,46 +919,98 @@
                                             </div>
                                         </div>
                                     </div>
-                                    <div className="glass p-6 rounded-3xl border-indigo-500/10">
-                                        <h3 className="text-[10px] font-bold text-indigo-400 uppercase tracking-widest mb-4">
-                                            Annual Realized
-                                        </h3>
-                                        <div className="flex justify-between items-end mb-4">
-                                            <div>
-                                                <div className="text-2xl font-bold text-emerald-500">
-                                                    $
-                                                    {formatCur(
-                                                        stats.yearly.realInc,
-                                                    )}
-                                                </div>
-                                                <div className="text-[10px] text-slate-500">
-                                                    CASH FLOW IN
-                                                </div>
+                                    <div className="glass p-6 rounded-3xl border-indigo-500/10 flex flex-col justify-between">
+                                        <div>
+                                            <div className="flex justify-between items-center mb-4">
+                                                <h3 className="text-[10px] font-bold text-indigo-400 uppercase tracking-widest">
+                                                    Cumulative to Date (
+                                                    {monthNames[0]} -{" "}
+                                                    {monthNames[selectedMonth]})
+                                                </h3>
+                                                <span className="text-[9px] bg-indigo-950 text-indigo-300 font-semibold px-2 py-0.5 rounded border border-indigo-800">
+                                                    As of{" "}
+                                                    {monthNames[selectedMonth]}
+                                                </span>
                                             </div>
-                                            <div className="text-right">
-                                                <div className="text-2xl font-bold text-rose-500">
-                                                    $
-                                                    {formatCur(
-                                                        stats.yearly.realExp,
-                                                    )}
+                                            <div className="grid grid-cols-3 gap-2 mb-4 border-b border-slate-800/50 pb-4">
+                                                <div>
+                                                    <div className="text-base font-bold text-emerald-500">
+                                                        $
+                                                        {formatCur(
+                                                            toDateMetrics.cumIncome,
+                                                        )}
+                                                    </div>
+                                                    <div className="text-[9px] text-slate-500">
+                                                        INFLOW
+                                                    </div>
                                                 </div>
-                                                <div className="text-[10px] text-slate-500">
-                                                    CASH FLOW OUT
+                                                <div>
+                                                    <div className="text-base font-bold text-rose-500">
+                                                        $
+                                                        {formatCur(
+                                                            toDateMetrics.cumExpenses,
+                                                        )}
+                                                    </div>
+                                                    <div className="text-[9px] text-slate-500">
+                                                        OUTFLOW
+                                                    </div>
+                                                </div>
+                                                <div className="text-right">
+                                                    <div
+                                                        className={`text-base font-bold ${toDateMetrics.cumNet >= 0 ? "text-emerald-400" : "text-rose-400"}`}
+                                                    >
+                                                        $
+                                                        {formatCur(
+                                                            toDateMetrics.cumNet,
+                                                        )}
+                                                    </div>
+                                                    <div className="text-[9px] text-slate-500">
+                                                        NET FLOW
+                                                    </div>
                                                 </div>
                                             </div>
                                         </div>
-                                        <div className="pt-3 border-t border-slate-800 flex justify-between items-center">
-                                            <div className="text-[10px] text-slate-500 uppercase">
-                                                Realized Net
+                                        <div>
+                                            <h3 className="text-[10px] font-bold text-indigo-400 uppercase tracking-widest mb-3">
+                                                Dynamic Year-End Forecast
+                                            </h3>
+                                            <div className="flex justify-between items-end mb-3">
+                                                <div>
+                                                    <div className="text-lg font-bold font-mono">
+                                                        $
+                                                        {formatCur(
+                                                            toDateMetrics.projectedEoyIncome,
+                                                        )}
+                                                    </div>
+                                                    <div className="text-[9px] text-slate-500">
+                                                        EST. TOTAL IN
+                                                    </div>
+                                                </div>
+                                                <div className="text-right">
+                                                    <div className="text-lg font-bold font-mono text-rose-500">
+                                                        $
+                                                        {formatCur(
+                                                            toDateMetrics.projectedEoyExpenses,
+                                                        )}
+                                                    </div>
+                                                    <div className="text-[9px] text-slate-500">
+                                                        EST. TOTAL OUT (incl.
+                                                        Goals)
+                                                    </div>
+                                                </div>
                                             </div>
-                                            <div
-                                                className={`text-lg font-bold font-mono ${stats.yearly.realInc - stats.yearly.realExp >= 0 ? "text-emerald-500" : "text-rose-500"}`}
-                                            >
-                                                $
-                                                {formatCur(
-                                                    stats.yearly.realInc -
-                                                        stats.yearly.realExp,
-                                                )}
+                                            <div className="pt-2.5 border-t border-slate-800 flex justify-between items-center">
+                                                <div className="text-[9px] text-slate-500 uppercase font-semibold">
+                                                    Forecasted Net (Dec 31)
+                                                </div>
+                                                <div
+                                                    className={`text-base font-bold font-mono ${toDateMetrics.projectedEoyNet >= 0 ? "text-emerald-500" : "text-rose-500"}`}
+                                                >
+                                                    $
+                                                    {formatCur(
+                                                        toDateMetrics.projectedEoyNet,
+                                                    )}
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
@@ -903,196 +1027,171 @@
                                     </div>
                                     <div className="overflow-x-auto">
                                         <div className="flex">
-                                            {monthNames.map((m, i) => (
-                                                <div
-                                                    key={m}
-                                                    className="month-col p-4 flex-1 text-center"
-                                                >
-                                                    <div className="text-xs font-bold text-slate-500 mb-4">
-                                                        {m}
-                                                    </div>
-                                                    <div className="mb-4 pb-4 border-b border-slate-800/50">
-                                                        <div className="flex justify-between text-[10px] font-mono mb-1">
-                                                            <span className="text-slate-500">
-                                                                PROJ. IN
-                                                            </span>
-                                                            <span className="text-emerald-400/60">
-                                                                +$
-                                                                {formatCur(
-                                                                    stats
-                                                                        .months[
-                                                                        i
-                                                                    ].projInc,
-                                                                )}
-                                                            </span>
+                                            {monthNames.map((m, i) => {
+                                                const mStats = stats.months[i];
+                                                // Dynamic heavy-coloring determinations
+                                                const isRealIncHeavier =
+                                                    mStats.realInc >=
+                                                    mStats.projInc;
+                                                const isRealExpHeavier =
+                                                    mStats.realExp >=
+                                                    mStats.projExp;
+                                                const isRealNetHeavier =
+                                                    mStats.realNet >=
+                                                    mStats.projNet;
+
+                                                return (
+                                                    <div
+                                                        key={m}
+                                                        className="month-col p-4 flex-1 text-center"
+                                                    >
+                                                        <div className="text-xs font-bold text-slate-500 mb-4">
+                                                            {m}
                                                         </div>
-                                                        <div className="flex justify-between text-[10px] font-mono mb-1">
-                                                            <span className="text-slate-500">
-                                                                REAL. IN
-                                                            </span>
-                                                            <span className="text-emerald-400 font-bold">
-                                                                +$
-                                                                {formatCur(
-                                                                    stats
-                                                                        .months[
-                                                                        i
-                                                                    ].realInc,
-                                                                )}
-                                                            </span>
-                                                        </div>
-                                                        <div
-                                                            className={`flex justify-between text-[9px] font-mono pt-1 border-t border-slate-800/30 ${stats.months[i].realInc - stats.months[i].projInc >= 0 ? "text-emerald-400" : "text-rose-400"}`}
-                                                        >
-                                                            <span>DIFF</span>
-                                                            <span>
-                                                                {stats.months[i]
-                                                                    .realInc -
-                                                                    stats
-                                                                        .months[
-                                                                        i
-                                                                    ].projInc >=
-                                                                0
-                                                                    ? "+"
-                                                                    : ""}
-                                                                $
-                                                                {formatCur(
-                                                                    stats
-                                                                        .months[
-                                                                        i
-                                                                    ].realInc -
-                                                                        stats
-                                                                            .months[
-                                                                            i
-                                                                        ]
-                                                                            .projInc,
-                                                                )}
-                                                            </span>
-                                                        </div>
-                                                    </div>
-                                                    <div className="mb-4 pb-4 border-b border-slate-800/50">
-                                                        <div className="flex justify-between text-[10px] font-mono mb-1">
-                                                            <span className="text-slate-500">
-                                                                PROJ. OUT
-                                                            </span>
-                                                            <span className="text-rose-400/60">
-                                                                -$
-                                                                {formatCur(
-                                                                    stats
-                                                                        .months[
-                                                                        i
-                                                                    ].projExp,
-                                                                )}
-                                                            </span>
-                                                        </div>
-                                                        <div className="flex justify-between text-[10px] font-mono mb-1">
-                                                            <span className="text-slate-500">
-                                                                REAL. OUT
-                                                            </span>
-                                                            <span className="text-rose-400 font-bold">
-                                                                -$
-                                                                {formatCur(
-                                                                    stats
-                                                                        .months[
-                                                                        i
-                                                                    ].realExp,
-                                                                )}
-                                                            </span>
-                                                        </div>
-                                                        <div
-                                                            className={`flex justify-between text-[9px] font-mono pt-1 border-t border-slate-800/30 ${stats.months[i].projExp - stats.months[i].realExp >= 0 ? "text-emerald-400" : "text-rose-400"}`}
-                                                        >
-                                                            <span>DIFF</span>
-                                                            <span>
-                                                                {stats.months[i]
-                                                                    .projExp -
-                                                                    stats
-                                                                        .months[
-                                                                        i
-                                                                    ].realExp >=
-                                                                0
-                                                                    ? "+"
-                                                                    : ""}
-                                                                $
-                                                                {formatCur(
-                                                                    stats
-                                                                        .months[
-                                                                        i
-                                                                    ].projExp -
-                                                                        stats
-                                                                            .months[
-                                                                            i
-                                                                        ]
-                                                                            .realExp,
-                                                                )}
-                                                            </span>
-                                                        </div>
-                                                    </div>
-                                                    <div className="mt-4 flex flex-col gap-1">
-                                                        <div className="flex justify-between text-[10px] font-mono mb-1">
-                                                            <span className="text-slate-500 uppercase">
-                                                                PROJ. NET
-                                                            </span>
-                                                            <span
-                                                                className={`font-bold ${stats.months[i].projNet >= 0 ? "text-emerald-400/60" : "text-rose-500/60"}`}
+                                                        <div className="mb-4 pb-4 border-b border-slate-800/50">
+                                                            <div className="flex justify-between text-[10px] font-mono mb-1">
+                                                                <span className="text-slate-500">
+                                                                    PROJ. IN
+                                                                </span>
+                                                                <span
+                                                                    className={`text-emerald-400/60 ${!isRealIncHeavier ? "font-bold text-emerald-400" : ""}`}
+                                                                >
+                                                                    +$
+                                                                    {formatCur(
+                                                                        mStats.projInc,
+                                                                    )}
+                                                                </span>
+                                                            </div>
+                                                            <div className="flex justify-between text-[10px] font-mono mb-1">
+                                                                <span className="text-slate-500">
+                                                                    REAL. IN
+                                                                </span>
+                                                                <span
+                                                                    className={`text-emerald-400/60 ${isRealIncHeavier ? "font-bold text-emerald-400" : ""}`}
+                                                                >
+                                                                    +$
+                                                                    {formatCur(
+                                                                        mStats.realInc,
+                                                                    )}
+                                                                </span>
+                                                            </div>
+                                                            <div
+                                                                className={`flex justify-between text-[9px] font-mono pt-1 border-t border-slate-800/30 ${mStats.realInc - mStats.projInc >= 0 ? "text-emerald-400" : "text-rose-400"}`}
                                                             >
-                                                                $
-                                                                {formatCur(
-                                                                    stats
-                                                                        .months[
-                                                                        i
-                                                                    ].projNet,
-                                                                )}
-                                                            </span>
+                                                                <span>
+                                                                    DIFF
+                                                                </span>
+                                                                <span>
+                                                                    {mStats.realInc -
+                                                                        mStats.projInc >=
+                                                                    0
+                                                                        ? "+"
+                                                                        : ""}
+                                                                    $
+                                                                    {formatCur(
+                                                                        mStats.realInc -
+                                                                            mStats.projInc,
+                                                                    )}
+                                                                </span>
+                                                            </div>
                                                         </div>
-                                                        <div className="flex justify-between text-[10px] font-mono mb-1">
-                                                            <span className="text-slate-500 uppercase font-bold">
-                                                                REAL. NET
-                                                            </span>
-                                                            <span
-                                                                className={`font-bold ${stats.months[i].realNet >= 0 ? "text-emerald-400" : "text-rose-500"}`}
+                                                        <div className="mb-4 pb-4 border-b border-slate-800/50">
+                                                            <div className="flex justify-between text-[10px] font-mono mb-1">
+                                                                <span className="text-slate-500">
+                                                                    PROJ. OUT
+                                                                </span>
+                                                                <span
+                                                                    className={`text-rose-400/60 ${!isRealExpHeavier ? "font-bold text-rose-400" : ""}`}
+                                                                >
+                                                                    -$
+                                                                    {formatCur(
+                                                                        mStats.projExp,
+                                                                    )}
+                                                                </span>
+                                                            </div>
+                                                            <div className="flex justify-between text-[10px] font-mono mb-1">
+                                                                <span className="text-slate-500">
+                                                                    REAL. OUT
+                                                                </span>
+                                                                <span
+                                                                    className={`text-rose-400/60 ${isRealExpHeavier ? "font-bold text-rose-400" : ""}`}
+                                                                >
+                                                                    -$
+                                                                    {formatCur(
+                                                                        mStats.realExp,
+                                                                    )}
+                                                                </span>
+                                                            </div>
+                                                            <div
+                                                                className={`flex justify-between text-[9px] font-mono pt-1 border-t border-slate-800/30 ${mStats.projExp - mStats.realExp >= 0 ? "text-emerald-400" : "text-rose-400"}`}
                                                             >
-                                                                $
-                                                                {formatCur(
-                                                                    stats
-                                                                        .months[
-                                                                        i
-                                                                    ].realNet,
-                                                                )}
-                                                            </span>
+                                                                <span>
+                                                                    DIFF
+                                                                </span>
+                                                                <span>
+                                                                    {mStats.projExp -
+                                                                        mStats.realExp >=
+                                                                    0
+                                                                        ? "+"
+                                                                        : ""}
+                                                                    $
+                                                                    {formatCur(
+                                                                        mStats.projExp -
+                                                                            mStats.realExp,
+                                                                    )}
+                                                                </span>
+                                                            </div>
                                                         </div>
-                                                        <div
-                                                            className={`flex justify-between text-[9px] font-mono pt-1 border-t border-slate-800/30 ${stats.months[i].realNet - stats.months[i].projNet >= 0 ? "text-emerald-400" : "text-rose-400"}`}
-                                                        >
-                                                            <span>
-                                                                NET DIFF
-                                                            </span>
-                                                            <span>
-                                                                {stats.months[i]
-                                                                    .realNet -
-                                                                    stats
-                                                                        .months[
-                                                                        i
-                                                                    ].projNet >=
-                                                                0
-                                                                    ? "+"
-                                                                    : ""}
-                                                                $
-                                                                {formatCur(
-                                                                    stats
-                                                                        .months[
-                                                                        i
-                                                                    ].realNet -
-                                                                        stats
-                                                                            .months[
-                                                                            i
-                                                                        ]
-                                                                            .projNet,
-                                                                )}
-                                                            </span>
+                                                        <div className="mt-4 flex flex-col gap-1">
+                                                            <div className="flex justify-between text-[10px] font-mono mb-1">
+                                                                <span className="text-slate-500 uppercase">
+                                                                    PROJ. NET
+                                                                </span>
+                                                                <span
+                                                                    className={`font-bold text-rose-500/60 ${!isRealNetHeavier ? "text-rose-400 font-bold" : "text-rose-500/60"}`}
+                                                                >
+                                                                    $
+                                                                    {formatCur(
+                                                                        mStats.projNet,
+                                                                    )}
+                                                                </span>
+                                                            </div>
+                                                            <div className="flex justify-between text-[10px] font-mono mb-1">
+                                                                <span className="text-slate-500 uppercase font-bold">
+                                                                    REAL. NET
+                                                                </span>
+                                                                <span
+                                                                    className={`font-bold text-rose-500 ${isRealNetHeavier ? "text-emerald-400 font-bold" : "text-rose-500"}`}
+                                                                >
+                                                                    $
+                                                                    {formatCur(
+                                                                        mStats.realNet,
+                                                                    )}
+                                                                </span>
+                                                            </div>
+                                                            <div
+                                                                className={`flex justify-between text-[9px] font-mono pt-1 border-t border-slate-800/30 ${mStats.realNet - mStats.projNet >= 0 ? "text-emerald-400" : "text-rose-400"}`}
+                                                            >
+                                                                <span>
+                                                                    NET DIFF
+                                                                </span>
+                                                                <span>
+                                                                    {mStats.realNet -
+                                                                        mStats.projNet >=
+                                                                    0
+                                                                        ? "+"
+                                                                        : ""}
+                                                                    $
+                                                                    {formatCur(
+                                                                        mStats.realNet -
+                                                                            mStats.projNet,
+                                                                    )}
+                                                                </span>
+                                                            </div>
                                                         </div>
                                                     </div>
-                                                </div>
-                                            ))}
+                                                );
+                                            })}
                                         </div>
                                     </div>
                                 </div>
@@ -1263,11 +1362,21 @@
                                                             "goal"),
                                             )
                                             .map((a) => {
+                                                const isGoal =
+                                                    a.categoryType === "goal";
                                                 const isInc =
                                                     a.type === "income";
-                                                const colorClass = isInc
-                                                    ? "text-emerald-400"
-                                                    : "text-rose-500";
+                                                // Color and Tag customizations for goals to distinguish from regular red-flags
+                                                const tagStyle = isGoal
+                                                    ? "bg-cyan-950/40 text-cyan-400 border-cyan-800/40"
+                                                    : isInc
+                                                      ? "bg-emerald-950/40 text-emerald-300 border-emerald-800/40"
+                                                      : "bg-rose-950/40 text-rose-300 border-rose-800/40";
+                                                const colorClass = isGoal
+                                                    ? "text-cyan-400"
+                                                    : isInc
+                                                      ? "text-emerald-400"
+                                                      : "text-rose-500";
                                                 return (
                                                     <div
                                                         key={a.id}
@@ -1276,13 +1385,19 @@
                                                         <div className="col-span-6 flex items-center justify-between pr-4">
                                                             <div className="flex items-center gap-2">
                                                                 <span
-                                                                    className={`w-1.5 h-1.5 rounded-full ${isInc ? "bg-emerald-500" : "bg-rose-500"}`}
+                                                                    className={`w-1.5 h-1.5 rounded-full ${isGoal ? "bg-cyan-400" : isInc ? "bg-emerald-500" : "bg-rose-500"}`}
                                                                 ></span>
                                                                 <span
-                                                                    className={`text-sm italic ${isInc ? "text-emerald-300" : "text-rose-300"}`}
+                                                                    className={`text-sm italic ${colorClass}`}
                                                                 >
                                                                     {a.name}
                                                                 </span>
+                                                                {isGoal && (
+                                                                    <span className="text-[9px] uppercase font-bold tracking-wider px-2 py-0.5 rounded border bg-cyan-950 text-cyan-400 border-cyan-800 ml-1">
+                                                                        Goal
+                                                                        Spent
+                                                                    </span>
+                                                                )}
                                                             </div>
                                                             <button
                                                                 onClick={() =>
@@ -1398,26 +1513,75 @@
                                                 className="glass p-5 rounded-2xl border border-cyan-500/10"
                                             >
                                                 <div className="flex justify-between items-start mb-4">
-                                                    <div>
-                                                        <div className="font-bold text-lg text-cyan-400">
-                                                            {g.name}
-                                                        </div>
-                                                        <div className="text-[10px] text-slate-500 uppercase">
-                                                            Target: {""}
-                                                            {
-                                                                monthNames[
-                                                                    g
-                                                                        .targetMonth
-                                                                ]
+                                                    <div className="flex-1 mr-4">
+                                                        <SmartInput
+                                                            type="text"
+                                                            initialValue={
+                                                                g.name
                                                             }
-                                                            {""} 2026
+                                                            onSave={(v) =>
+                                                                updateGoal(
+                                                                    g.id,
+                                                                    { name: v },
+                                                                )
+                                                            }
+                                                            className="bg-transparent border-none outline-none font-bold text-lg text-cyan-400 focus:ring-1 focus:ring-cyan-500 rounded px-1 w-full"
+                                                        />
+                                                        <div className="text-[10px] text-slate-500 uppercase mt-1 flex items-center gap-1.5">
+                                                            <span>
+                                                                Target Month:
+                                                            </span>
+                                                            <select
+                                                                className="bg-transparent text-[10px] font-bold text-slate-300 outline-none cursor-pointer border border-slate-700 rounded px-1 py-0.5"
+                                                                value={
+                                                                    g.targetMonth
+                                                                }
+                                                                onChange={(e) =>
+                                                                    updateGoal(
+                                                                        g.id,
+                                                                        {
+                                                                            targetMonth:
+                                                                                parseInt(
+                                                                                    e
+                                                                                        .target
+                                                                                        .value,
+                                                                                ),
+                                                                        },
+                                                                    )
+                                                                }
+                                                            >
+                                                                {monthNames.map(
+                                                                    (
+                                                                        m,
+                                                                        idx,
+                                                                    ) => (
+                                                                        <option
+                                                                            key={
+                                                                                idx
+                                                                            }
+                                                                            value={
+                                                                                idx
+                                                                            }
+                                                                            className={
+                                                                                theme ===
+                                                                                "dark"
+                                                                                    ? "bg-slate-900 text-white"
+                                                                                    : "bg-white text-slate-900"
+                                                                            }
+                                                                        >
+                                                                            {m}{" "}
+                                                                            2026
+                                                                        </option>
+                                                                    ),
+                                                                )}
+                                                            </select>
                                                         </div>
                                                     </div>
                                                     <button
                                                         onClick={() =>
                                                             deleteGoal(g.id)
                                                         }
-                                                        className="text-slate-600 hover:text-rose-500"
+                                                        className="text-slate-600 hover:text-rose-500 shrink-0 self-center"
                                                     >
                                                         ✕
                                                     </button>
@@ -1431,13 +1595,33 @@
                                                             Total Contributed
                                                         </div>
                                                     </div>
-                                                    <div className="text-right">
-                                                        <div className="text-sm font-mono text-slate-400">
-                                                            of $
-                                                            {formatCur(
-                                                                g.targetAmount,
-                                                            )}
-                                                        </div>
+                                                    <div className="text-right flex items-center gap-1">
+                                                        <span className="text-xs font-mono text-slate-400">
+                                                            Target Amount: $
+                                                        </span>
+                                                        <SmartInput
+                                                            initialValue={
+                                                                g.targetAmount
+                                                            }
+                                                            onSave={(v) => {
+                                                                const val =
+                                                                    parseFloat(
+                                                                        v,
+                                                                    );
+                                                                if (
+                                                                    !isNaN(val)
+                                                                ) {
+                                                                    updateGoal(
+                                                                        g.id,
+                                                                        {
+                                                                            targetAmount:
+                                                                                val,
+                                                                        },
+                                                                    );
+                                                                }
+                                                            }}
+                                                            className="bg-transparent text-sm font-mono text-cyan-300 font-bold border border-slate-700 focus:ring-1 focus:ring-cyan-500 rounded px-1 py-0.5 w-24 text-right"
+                                                        />
                                                     </div>
                                                 </div>
                                                 <div className="w-full bg-slate-800 h-1.5 rounded-full overflow-hidden">
@@ -1945,7 +2129,7 @@
                                                             </div>
                                                             <div className="col-span-4">
                                                                 <select
-                                                                    className={`input-dark w-full text-[10px] transition-all border-2 ${tx.type === "income" ? "border-emerald-500/50 ring-1 ring-emerald-500/20" : tx.type === "expense" ? "border-rose-500/50 ring-1 ring-rose-500/20" : ""}`}
+                                                                    className={`input-dark w-full text-[10px] transition-all border-2 ${tx.assignedTo.startsWith("goal_") ? "border-cyan-500/50 ring-1 ring-cyan-500/20" : tx.type === "income" ? "border-emerald-500/50 ring-1 ring-emerald-500/20" : tx.type === "expense" ? "border-rose-500/50 ring-1 ring-rose-500/20" : ""}`}
                                                                     value={
                                                                         tx.assignedTo
                                                                     }
