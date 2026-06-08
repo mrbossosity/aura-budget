@@ -516,6 +516,37 @@
                     }
                     loadData();
                 };
+
+                // Clear all transactional actuals, budgeting projections, and overrides for the selected month index
+                const handleClearMonthData = async () => {
+                    const mActuals = actuals.filter(
+                        (a) => a.month === selectedMonth,
+                    );
+                    for (let act of mActuals) {
+                        await db.actuals.delete(act.id);
+                    }
+                    const mOverrides = overrides.filter(
+                        (o) => o.month === selectedMonth,
+                    );
+                    for (let ovr of mOverrides) {
+                        await db.overrides.delete(ovr.id);
+                    }
+                    for (let goal of goals) {
+                        if (
+                            goal.monthlyBudgets &&
+                            goal.monthlyBudgets[selectedMonth] !== undefined
+                        ) {
+                            const updatedBudgets = { ...goal.monthlyBudgets };
+                            delete updatedBudgets[selectedMonth];
+                            await db.goals.update(goal.id, {
+                                monthlyBudgets: updatedBudgets,
+                            });
+                        }
+                    }
+                    setShowModal(null);
+                    await loadData();
+                };
+
                 const parsePDFStatement = async (file) => {
                     const reader = new FileReader();
                     reader.onload = async () => {
@@ -1756,6 +1787,18 @@
                                             })}
                                     </div>
                                 </div>
+
+                                {/* Reconcile Page Clean Slate Reset Trigger */}
+                                <div className="flex justify-end pt-2">
+                                    <button
+                                        onClick={() =>
+                                            setShowModal("clearConfirm")
+                                        }
+                                        className="bg-rose-900/20 text-rose-300 hover:bg-rose-900/40 border border-rose-500/30 hover:border-rose-500/50 text-xs px-5 py-2.5 rounded-xl font-bold transition flex items-center gap-1.5"
+                                    >
+                                        🗑️ Clear All Month Data
+                                    </button>
+                                </div>
                             </div>
                         )}
                         {view === "goals" && (
@@ -2673,107 +2716,177 @@
                         {showModal && showModal !== "pdfParser" && (
                             <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
                                 <div className="glass w-full max-w-md p-8 rounded-3xl border-slate-700">
-                                    <h2 className="text-xl font-bold mb-6">
-                                        Record Flow
-                                    </h2>
-                                    <div className="space-y-4">
-                                        {showModal === "goalSpend" ? (
-                                            <select
-                                                className="input-dark w-full"
-                                                value={unaccountedForm.goalId}
-                                                onChange={(e) =>
-                                                    setUnaccountedForm({
-                                                        ...unaccountedForm,
-                                                        goalId: e.target.value,
-                                                    })
-                                                }
-                                            >
-                                                <option value="">
-                                                    Select Target Goal...
-                                                </option>
-                                                {activeMonthGoals.map((g) => (
-                                                    <option
-                                                        key={g.id}
-                                                        value={String(g.id)}
-                                                    >
-                                                        {g.name}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        ) : (
-                                            <div className="flex gap-2">
+                                    {showModal === "clearConfirm" ? (
+                                        <div className="space-y-6">
+                                            <h2 className="text-xl font-bold text-rose-500 flex items-center gap-2">
+                                                ⚠️ Clear Month Data
+                                            </h2>
+                                            <p className="text-sm text-slate-300 leading-relaxed">
+                                                Are you absolutely sure you want
+                                                to clear all data for{" "}
+                                                <span className="font-bold text-white">
+                                                    {monthNames[selectedMonth]}{" "}
+                                                    2026
+                                                </span>
+                                                ?
+                                            </p>
+                                            <div className="bg-rose-950/20 border border-rose-500/20 rounded-xl p-4 text-xs text-rose-300 space-y-1">
+                                                <p>
+                                                    • All manual transaction
+                                                    inputs (Actuals) will be
+                                                    deleted.
+                                                </p>
+                                                <p>
+                                                    • All predicted goal
+                                                    budgeting for this month
+                                                    will be reset to 0.
+                                                </p>
+                                                <p>
+                                                    • All overrides for this
+                                                    month will be cleared.
+                                                </p>
+                                                <p className="font-bold mt-2">
+                                                    This operation is
+                                                    irreversible!
+                                                </p>
+                                            </div>
+                                            <div className="flex gap-4 pt-2">
                                                 <button
                                                     onClick={() =>
-                                                        setUnaccountedForm({
-                                                            ...unaccountedForm,
-                                                            type: "income",
-                                                        })
+                                                        setShowModal(null)
                                                     }
-                                                    className={`flex-1 py-2 text-xs font-bold rounded-lg border transition-all ${unaccountedForm.type === "income" ? "bg-emerald-600 border-emerald-400 text-white" : "bg-slate-800 border-slate-700 text-slate-500"}`}
+                                                    className="flex-1 py-3 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl transition"
                                                 >
-                                                    Income
+                                                    Cancel
                                                 </button>
                                                 <button
-                                                    onClick={() =>
-                                                        setUnaccountedForm({
-                                                            ...unaccountedForm,
-                                                            type: "expense",
-                                                        })
+                                                    onClick={
+                                                        handleClearMonthData
                                                     }
-                                                    className={`flex-1 py-3 text-xs font-bold rounded-lg border transition-all ${unaccountedForm.type === "expense" ? "bg-rose-600 border-rose-400 text-white" : "bg-slate-800 border-slate-700 text-slate-500"}`}
+                                                    className="flex-1 py-3 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl transition"
                                                 >
-                                                    Expense
+                                                    Yes, Clear All
                                                 </button>
                                             </div>
-                                        )}
-                                        <input
-                                            className="input-dark w-full"
-                                            placeholder="Transaction Label"
-                                            value={unaccountedForm.name}
-                                            onChange={(e) =>
-                                                setUnaccountedForm({
-                                                    ...unaccountedForm,
-                                                    name: e.target.value,
-                                                })
-                                            }
-                                        />
-                                        <SmartInput
-                                            className="input-dark w-full"
-                                            placeholder="0.00"
-                                            initialValue={
-                                                unaccountedForm.amount
-                                            }
-                                            onSave={(v) =>
-                                                setUnaccountedForm({
-                                                    ...unaccountedForm,
-                                                    amount: v,
-                                                })
-                                            }
-                                        />
-                                        <div className="flex gap-4 pt-4">
-                                            <button
-                                                onClick={() =>
-                                                    setShowModal(null)
-                                                }
-                                                className="flex-1 py-3 text-slate-400"
-                                            >
-                                                Cancel
-                                            </button>
-                                            <button
-                                                onClick={() =>
-                                                    addExpenseTransaction(
-                                                        showModal ===
-                                                            "goalSpend"
-                                                            ? "goal"
-                                                            : "unaccounted",
-                                                    )
-                                                }
-                                                className={`flex-1 py-3 rounded-xl font-bold text-white ${showModal === "goalSpend" ? "bg-cyan-600" : unaccountedForm.type === "income" ? "bg-emerald-600" : "bg-rose-600"}`}
-                                            >
-                                                Confirm
-                                            </button>
                                         </div>
-                                    </div>
+                                    ) : (
+                                        <React.Fragment>
+                                            <h2 className="text-xl font-bold mb-6">
+                                                Record Flow
+                                            </h2>
+                                            <div className="space-y-4">
+                                                {showModal === "goalSpend" ? (
+                                                    <select
+                                                        className="input-dark w-full"
+                                                        value={
+                                                            unaccountedForm.goalId
+                                                        }
+                                                        onChange={(e) =>
+                                                            setUnaccountedForm({
+                                                                ...unaccountedForm,
+                                                                goalId: e.target
+                                                                    .value,
+                                                            })
+                                                        }
+                                                    >
+                                                        <option value="">
+                                                            Select Target
+                                                            Goal...
+                                                        </option>
+                                                        {activeMonthGoals.map(
+                                                            (g) => (
+                                                                <option
+                                                                    key={g.id}
+                                                                    value={String(
+                                                                        g.id,
+                                                                    )}
+                                                                >
+                                                                    {g.name}
+                                                                </option>
+                                                            ),
+                                                        )}
+                                                    </select>
+                                                ) : (
+                                                    <div className="flex gap-2">
+                                                        <button
+                                                            onClick={() =>
+                                                                setUnaccountedForm(
+                                                                    {
+                                                                        ...unaccountedForm,
+                                                                        type: "income",
+                                                                    },
+                                                                )
+                                                            }
+                                                            className={`flex-1 py-2 text-xs font-bold rounded-lg border transition-all ${unaccountedForm.type === "income" ? "bg-emerald-600 border-emerald-400 text-white" : "bg-slate-800 border-slate-700 text-slate-500"}`}
+                                                        >
+                                                            Income
+                                                        </button>
+                                                        <button
+                                                            onClick={() =>
+                                                                setUnaccountedForm(
+                                                                    {
+                                                                        ...unaccountedForm,
+                                                                        type: "expense",
+                                                                    },
+                                                                )
+                                                            }
+                                                            className={`flex-1 py-3 text-xs font-bold rounded-lg border transition-all ${unaccountedForm.type === "expense" ? "bg-rose-600 border-rose-400 text-white" : "bg-slate-800 border-slate-700 text-slate-500"}`}
+                                                        >
+                                                            Expense
+                                                        </button>
+                                                    </div>
+                                                )}
+                                                <input
+                                                    className="input-dark w-full"
+                                                    placeholder="Transaction Label"
+                                                    value={unaccountedForm.name}
+                                                    onChange={(e) =>
+                                                        setUnaccountedForm({
+                                                            ...unaccountedForm,
+                                                            name: e.target
+                                                                .value,
+                                                        })
+                                                    }
+                                                />
+                                                <SmartInput
+                                                    className="input-dark w-full"
+                                                    placeholder="0.00"
+                                                    initialValue={
+                                                        unaccountedForm.amount
+                                                    }
+                                                    onSave={(v) =>
+                                                        setUnaccountedForm({
+                                                            ...unaccountedForm,
+                                                            amount: v,
+                                                        })
+                                                    }
+                                                />
+                                                <div className="flex gap-4 pt-4">
+                                                    <button
+                                                        onClick={() =>
+                                                            setShowModal(null)
+                                                        }
+                                                        className="flex-1 py-3 text-slate-400"
+                                                    >
+                                                        Cancel
+                                                    </button>
+                                                    <button
+                                                        onClick={() =>
+                                                            addExpenseTransaction(
+                                                                showModal ===
+                                                                    "goalSpend"
+                                                                    ? "goal"
+                                                                    : "unaccounted",
+                                                            )
+                                                        }
+                                                        className={`flex-1 py-3 rounded-xl font-bold text-white ${showModal === "goalSpend" ? "bg-cyan-600" : unaccountedForm.type === "income" ? "bg-emerald-600" : "bg-rose-600"}`}
+                                                    >
+                                                        Confirm
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </React.Fragment>
+                                    )}
                                 </div>
                             </div>
                         )}
